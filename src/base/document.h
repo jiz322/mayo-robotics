@@ -14,9 +14,12 @@
 #include "xcaf.h"
 
 #include <string>
+#include <memory>
 #include <string_view>
 
 namespace Mayo {
+
+struct UrdfRobot;
 
 // Provides a data container, composed of labels and attributes
 // It extends TDocStd_Document to provide an actualized model tree of its contents
@@ -32,6 +35,7 @@ public:
     void setName(std::string_view name);
 
     const FilePath& filePath() const;
+    std::shared_ptr<UrdfRobot> robot;
     void setFilePath(const FilePath& fp);
 
     static const char NameFormatBinary[];

@@ -21,6 +21,8 @@
 #include "qtwidgets_utils.h"
 
 #include <QtGui/QPainter>
+#include <QtGui/QKeyEvent>
+#include <QtWidgets/QApplication>
 #include <QtGui/QGuiApplication>
 #include <QtWidgets/QBoxLayout>
 #include <QtWidgets/QMenu>
@@ -29,6 +31,8 @@
 #include <Standard_Version.hxx>
 
 namespace Mayo {
+
+void installRobotControls(WidgetGuiDocument*, QHBoxLayout*, ButtonFlat*, ButtonFlat*);
 
 namespace {
 
@@ -79,9 +83,10 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
       m_controller(new WidgetOccViewController(m_qtOccView))
 {
     {
-        auto layout = new QVBoxLayout(this);
+        auto layout = new QHBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
-        layout->addWidget(m_qtOccView->widget());
+        layout->setSpacing(0);
+        layout->addWidget(m_qtOccView->widget(),1);
     }
 
     auto widgetBtnsContents = new QWidget;
@@ -113,6 +118,7 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     m_widgetBtns = this->createWidgetPanelContainer(widgetBtnsContents);
 
     auto gfxScene = m_guiDoc->graphicsScene();
+    m_qtOccView->widget()->installEventFilter(this);
     gfxScene->signalRedrawRequested.connectSlot([=](const OccHandle<V3d_View>& view) {
         if (view == m_qtOccView->v3dView())
             m_qtOccView->redraw();
@@ -150,6 +156,8 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
         this->layoutWidgetPanels();
         m_guiDoc->graphicsView().redraw();
     });
+    installRobotControls(this, layoutBtns, m_btnExplode, m_btnMeasure);
+    m_widgetBtns->adjustSize();
 }
 
 WidgetGuiDocument::~WidgetGuiDocument() = default;
@@ -380,11 +388,91 @@ void WidgetGuiDocument::createMenuViewProjections(QWidget* container)
     });
 }
 
+std::vector<TreeNodeId> WidgetGuiDocument::selectedNodes() const
+{
+    std::vector<TreeNodeId> ids;
+    for (const auto& item : m_guiDoc->guiApplication()->selectionModel()->selectedItems()) {
+        if (item.isDocumentTreeNode() && item.document() == m_guiDoc->document())
+            ids.push_back(item.documentTreeNode().id());
+    }
+    return ids;
+}
+
+void WidgetGuiDocument::showAllItems()
+{
+    for (TreeNodeId id : m_guiDoc->document()->allEntityNodeIds())
+        m_guiDoc->setNodeVisible(id, true);
+    m_guiDoc->graphicsScene()->redraw();
+}
+
+void WidgetGuiDocument::isolateSelection()
+{
+    const auto ids = this->selectedNodes();
+    if (ids.empty())
+        return;
+    for (TreeNodeId id : m_guiDoc->document()->allEntityNodeIds())
+        m_guiDoc->setNodeVisible(id, false);
+    for (TreeNodeId id : ids)
+        m_guiDoc->setNodeVisible(id, true);
+    m_guiDoc->graphicsScene()->redraw();
+}
+
+bool WidgetGuiDocument::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease
+            && event->type() != QEvent::ShortcutOverride)
+        return false;
+
+    QWidget* view = m_qtOccView->widget();
+    if (watched != view || !view->isVisible() || QApplication::activeModalWidget()
+            || QApplication::activePopupWidget())
+        return false;
+
+    const auto key = static_cast<QKeyEvent*>(event);
+    auto mods = key->modifiers();
+    if (key->key() == Qt::Key_Backtab)
+        mods |= Qt::ShiftModifier;
+    const bool tab = key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab;
+    const bool hide = tab && mods == Qt::NoModifier;
+    const bool unhide = tab && mods == Qt::ShiftModifier;
+    const bool showAll = tab && mods == (Qt::ControlModifier | Qt::ShiftModifier);
+    const bool isolate = key->key() == Qt::Key_I && mods == Qt::NoModifier;
+    if (!hide && !unhide && !showAll && !isolate)
+        return false;
+
+    const QPoint pos = view->mapFromGlobal(QCursor::pos());
+    if (!view->rect().contains(pos) || this->childAt(view->mapTo(this, pos)) != view)
+        return false;
+
+    event->accept();
+    if (event->type() != QEvent::KeyPress || key->isAutoRepeat()
+            || m_controller->hasCurrentDynamicAction() || QApplication::mouseButtons())
+        return true;
+
+    const int x = int(pos.x() * view->devicePixelRatioF());
+    const int y = int(pos.y() * view->devicePixelRatioF());
+    if (showAll)
+        this->showAllItems();
+    else if (isolate)
+        this->isolateSelection();
+    else {
+        const TreeNodeId id = m_guiDoc->visibilityNodeAt(x, y, unhide);
+        if (id != 0)
+            m_guiDoc->setNodeVisible(id, unhide);
+    }
+
+    // Re-pick immediately: consecutive Tab presses work without a mouse move.
+    m_guiDoc->graphicsScene()->highlightAt(x, y, m_guiDoc->v3dView());
+    m_qtOccView->redraw();
+    return true;
+}
+
 void WidgetGuiDocument::createMenuItemVisibility(QWidget* container)
 {
     auto menuBtn = this->createViewBtn(container, Theme::Icon::VisibilityMenu, QString{});
     container->layout()->addWidget(menuBtn);
-    menuBtn->setToolTip(tr("Show/hide items"));
+    menuBtn->setToolTip(tr("Show/hide items") + tr("\nTab   Hide under pointer"
+        "\nShift+Tab   Show under pointer\nCtrl+Shift+Tab   Show all\nI   Isolate selection"));
     auto menu = this->createViewMenu(menuBtn);
 
     // Helper function to make addition of QMenu actions more straightforward
@@ -392,56 +480,29 @@ void WidgetGuiDocument::createMenuItemVisibility(QWidget* container)
         return menu->addAction(mayoTheme()->icon(icon), text);
     };
     // Create menu actions
-    auto actionShowAll = fnAddAction(Theme::Icon::VisibilityShowAll, tr("Show all"));
+    auto actionShowAll = fnAddAction(Theme::Icon::VisibilityShowAll, tr("Show all") + "\tCtrl+Shift+Tab");
     auto actionShowSel = fnAddAction(Theme::Icon::VisibilityShowSelection, tr("Show selection"));
     auto actionHideSel = fnAddAction(Theme::Icon::VisibilityHideSelection, tr("Hide selection"));
-    auto actionShowSelOnly = fnAddAction(Theme::Icon::VisibilityShowSelectionOnly, tr("Show only selection"));
+    auto actionShowSelOnly = fnAddAction(Theme::Icon::VisibilityShowSelectionOnly, tr("Show only selection") + "\tI");
 
     const DocumentPtr doc = m_guiDoc->document();
-    // Helper function to get the selected tree nodes(ids) in the document
-    auto fnGetDocSelectedNodeIds = [=]() -> std::vector<TreeNodeId> {
-        std::vector<TreeNodeId> nodeIds;
-        const GuiApplication* guiApp = m_guiDoc->guiApplication();
-        for (const ApplicationItem& appItem : guiApp->selectionModel()->selectedItems()) {
-            if (appItem.isDocumentTreeNode() && appItem.document() == m_guiDoc->document())
-                nodeIds.push_back(appItem.documentTreeNode().id());
-        }
-        return nodeIds;
-    };
-
-    // "Show all" action
-    QObject::connect(actionShowAll, &QAction::triggered, this, [=]{
-        for (TreeNodeId nodeId : doc->allEntityNodeIds())
-            m_guiDoc->setNodeVisible(nodeId, true);
-        m_guiDoc->graphicsScene()->redraw();
-    });
+    QObject::connect(actionShowAll, &QAction::triggered, this, &WidgetGuiDocument::showAllItems);
 
     // "Show selection" action
     QObject::connect(actionShowSel, &QAction::triggered, this, [=]{
-        for (TreeNodeId nodeId : fnGetDocSelectedNodeIds())
+        for (TreeNodeId nodeId : this->selectedNodes())
             m_guiDoc->setNodeVisible(nodeId, true);
         m_guiDoc->graphicsScene()->redraw();
     });
 
     // "Hide selection" action
     QObject::connect(actionHideSel, &QAction::triggered, this, [=]{
-        for (TreeNodeId nodeId : fnGetDocSelectedNodeIds())
+        for (TreeNodeId nodeId : this->selectedNodes())
             m_guiDoc->setNodeVisible(nodeId, false);
         m_guiDoc->graphicsScene()->redraw();
     });
 
-    // "Show selection only" action
-    QObject::connect(actionShowSelOnly, &QAction::triggered, this, [=]{
-        // Hide all entities(root nodes)
-        for (TreeNodeId nodeId : doc->allEntityNodeIds())
-            m_guiDoc->setNodeVisible(nodeId, false);
-
-        // Show selected document nodes
-        for (TreeNodeId nodeId : fnGetDocSelectedNodeIds())
-            m_guiDoc->setNodeVisible(nodeId, true);
-
-        m_guiDoc->graphicsScene()->redraw();
-    });
+    QObject::connect(actionShowSelOnly, &QAction::triggered, this, &WidgetGuiDocument::isolateSelection);
 
     // Popup menu
     QObject::connect(menuBtn, &ButtonFlat::clicked, this, [=]{
@@ -449,7 +510,7 @@ void WidgetGuiDocument::createMenuItemVisibility(QWidget* container)
             doc->allEntityNodeIds().begin(), doc->allEntityNodeIds().end(),
             [=](TreeNodeId nodeId) { return m_guiDoc->nodeVisibleState(nodeId) == CheckState::On; }
         );
-        const auto vecSelectedNodeId = fnGetDocSelectedNodeIds();
+        const auto vecSelectedNodeId = this->selectedNodes();
         const bool allSelectedItemVisible = std::all_of(
             vecSelectedNodeId.cbegin(), vecSelectedNodeId.cend(),
             [=](TreeNodeId nodeId) { return m_guiDoc->nodeVisibleState(nodeId) == CheckState::On; }

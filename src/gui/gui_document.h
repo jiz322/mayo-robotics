@@ -76,6 +76,9 @@ public:
     // Finds the tree node id associated to graphics object
     TreeNodeId nodeFromGraphicsObject(const GraphicsObjectPtr& gfxObject) const;
 
+    // Hit-test document instances, in physical viewport pixels, without changing selection.
+    TreeNodeId visibilityNodeAt(int x, int y, bool hidden);
+
     // Toggles selected status of a tree node(doesn't affect Application's selection model)
     void toggleNodeSelected(TreeNodeId nodeId);
 

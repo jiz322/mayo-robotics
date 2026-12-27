@@ -66,6 +66,7 @@ math(EXPR Mayo_TargetArchBitSize "8 * ${CMAKE_SIZEOF_VOID_P}")
 ##########
 
 option(Mayo_BuildTests "Build Mayo testing suite" OFF)
+option(Mayo_RoboticsViewTests "Enable the CTest viewer checks for the robotics fork" OFF)
 option(Mayo_BuildPluginAssimp "Build plugin to import/export mesh files supported by Assimp" OFF)
 if(WIN32)
     set(Mayo_PostBuildCopyRuntimeDLLs_DefaultValue OFF)
@@ -574,6 +575,26 @@ if(Mayo_BuildApp)
     target_link_libraries(mayo PRIVATE ${MayoApp_LinkLibraries})
     # Required by generated Qt UI files
     target_include_directories(mayo PRIVATE ${PROJECT_SOURCE_DIR}/src/app)
+
+    if(Mayo_RoboticsViewTests)
+        enable_testing()
+        target_compile_definitions(mayo PRIVATE MAYO_ROBOTICS_VIEW_TESTS)
+        function(add_robotics_view_test name model scale)
+            set(workdir "${CMAKE_CURRENT_BINARY_DIR}/robotics-tests/${name}")
+            file(MAKE_DIRECTORY "${workdir}")
+            add_test(NAME "robotics.${name}" COMMAND mayo "${PROJECT_SOURCE_DIR}/${model}"
+                     WORKING_DIRECTORY "${workdir}")
+            set_tests_properties("robotics.${name}" PROPERTIES
+                ENVIRONMENT "MAYO_RUN_VIEW_TEST=1;QT_SCALE_FACTOR=${scale}"
+                TIMEOUT 45 RUN_SERIAL TRUE)
+        endfunction()
+        add_robotics_view_test(visibility tests/inputs/cube.step 1)
+        add_robotics_view_test(arm examples/inspection-arm.urdf 1)
+        if(Mayo_BuildPluginAssimp)
+            add_robotics_view_test(big_thigh examples/big_thigh/robot.urdf 1)
+            add_robotics_view_test(big_thigh_hidpi examples/big_thigh/robot.urdf 1.5)
+        endif()
+    endif()
 
     if(Mayo_EnablePch)
         target_precompile_headers(mayo PRIVATE "${PROJECT_SOURCE_DIR}/cmake/pch_MayoApp.h")

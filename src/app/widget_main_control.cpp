@@ -552,11 +552,11 @@ void WidgetMainControl::onGuiDocumentAdded(GuiDocument* guiDoc)
         gfxScene->highlightAt(xPos * dpRatio, yPos * dpRatio, guiDoc->v3dView());
         widget->view()->redraw();
         auto selector = gfxScene->mainSelector();
-        selector->Pick(xPos, yPos, guiDoc->v3dView());
+        selector->Pick(int(xPos * dpRatio), int(yPos * dpRatio), guiDoc->v3dView());
         const gp_Pnt pos3d =
             selector->NbPicked() > 0 ?
                 selector->PickedPoint(1) :
-                GraphicsUtils::V3dView_to3dPosition(guiDoc->v3dView(), xPos, yPos)
+                GraphicsUtils::V3dView_to3dPosition(guiDoc->v3dView(), int(xPos * dpRatio), int(yPos * dpRatio))
         ;
         m_ui->label_ValuePosX->setText(QString::number(pos3d.X(), 'f', 3));
         m_ui->label_ValuePosY->setText(QString::number(pos3d.Y(), 'f', 3));

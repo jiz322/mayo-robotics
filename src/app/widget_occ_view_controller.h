@@ -33,6 +33,7 @@ public:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
     void setNavigationStyle(View3dNavigationStyle style);
+    View3dNavigationStyle navigationStyle() const { return m_navigStyle; }
 
 protected:
     void redrawView() override;

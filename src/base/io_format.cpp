@@ -32,6 +32,7 @@ std::string_view formatIdentifier(Format format)
     case Format_X3D:   return "X3D";
     case Format_DirectX: return "X";
     case Format_Blender: return "Blender";
+    case Format_URDF: return "URDF";
     }
 
     return {};
@@ -60,6 +61,7 @@ std::string_view formatName(Format format)
     case Format_X3D:   return "Extensible 3D Graphics(ISO/IEC 19775/19776/19777)";
     case Format_DirectX: return "DirectX File Format";
     case Format_Blender: return "Blender File Format";
+    case Format_URDF: return "Unified Robot Description Format";
     }
 
     return {};
@@ -108,6 +110,10 @@ gsl::span<std::string_view> formatFileSuffixes(Format format)
     case Format_X3D:   return suffix_x3d;
     case Format_DirectX: return suffix_directx;
     case Format_Blender: return suffix_blender;
+    case Format_URDF: {
+        static std::string_view suffix[] = { "urdf" };
+        return suffix;
+    }
     }
 
     return {};

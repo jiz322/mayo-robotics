@@ -223,14 +223,16 @@ void WidgetOccViewController::handleKeyRelease(const QKeyEvent* event)
         return;
 
     m_inputSequence.release(event->key());
+    // Releasing Shift before Ctrl after Show All must also end multi-selection.
+    if (event->key() == Qt::Key_Shift && !this->hasCurrentDynamicAction())
+        this->signalMultiSelectionToggled.send(false);
+
     if (!m_inputSequence.equal({}))
         return;
 
     if (m_inputSequence.lastInput() == Qt::Key_Space && this->currentDynamicAction() == DynamicAction::InstantZoom)
         this->stopInstantZoom();
 
-    if (m_inputSequence.lastInput() == Qt::Key_Shift && !this->hasCurrentDynamicAction())
-        this->signalMultiSelectionToggled.send(false);
 }
 
 void WidgetOccViewController::handleMouseButtonPress(const QMouseEvent* event)

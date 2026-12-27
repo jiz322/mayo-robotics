@@ -11,6 +11,7 @@
 
 #include <QtWidgets/QWidget>
 #include <V3d_TypeOfOrientation.hxx>
+#include <vector>
 
 class QMenu;
 
@@ -40,6 +41,7 @@ public:
     QColor panelBackgroundColor() const;
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
@@ -54,6 +56,9 @@ private:
 
     void createMenuViewProjections(QWidget* container);
     void createMenuItemVisibility(QWidget* container);
+    void showAllItems();
+    void isolateSelection();
+    std::vector<TreeNodeId> selectedNodes() const;
     QRect viewControlsRect() const;
     void layoutViewControls();
     void layoutWidgetPanel(QWidget* panel);

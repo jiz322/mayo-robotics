@@ -36,6 +36,7 @@
 #include "widget_model_tree_builder_mesh.h"
 #include "widget_model_tree_builder_xde.h"
 #include "widget_occ_view.h"
+#include "urdf_robot.h"
 #include <common/mayo_version.h>
 
 #include <QtCore/QtDebug>
@@ -55,6 +56,10 @@
 #include <gsl/util>
 #include <cstdlib>
 #include <memory>
+
+#ifdef MAYO_ROBOTICS_VIEW_TESTS
+#include "../../tests/robotics/robot-test.inc"
+#endif
 
 namespace Mayo {
 
@@ -89,7 +94,7 @@ static CommandLineArguments processCommandLine()
     // Configure command-line parser
     QCommandLineParser cmdParser;
     cmdParser.setApplicationDescription(
-        Main::tr("Mayo the opensource 3D CAD viewer and converter")
+        Main::tr("Mayo Robotics, a desktop viewer for CAD assemblies and URDF robots")
     );
     cmdParser.addHelpOption();
     cmdParser.addVersionOption();
@@ -364,6 +369,7 @@ static int runApp(QCoreApplication* qtApp)
     ioSystem->addFactoryReader(std::make_unique<IO::DxfFactoryReader>());
     ioSystem->addFactoryReader(std::make_unique<IO::OccFactoryReader>());
     ioSystem->addFactoryReader(std::make_unique<IO::OffFactoryReader>());
+    ioSystem->addFactoryReader(std::make_unique<IO::UrdfFactoryReader>());
     ioSystem->addFactoryReader(std::make_unique<IO::PlyFactoryReader>());
     ioSystem->addFactoryReader(IO::AssimpFactoryReader::create());
     ioSystem->addFactoryWriter(std::make_unique<IO::OccFactoryWriter>());
@@ -416,6 +422,13 @@ static int runApp(QCoreApplication* qtApp)
         appModule->properties()->appUiState.setValue(state);
     });
 
+#ifdef MAYO_ROBOTICS_VIEW_TESTS
+    if (qEnvironmentVariableIsSet("MAYO_RUN_VIEW_TEST")) {
+        mainWindow.setAttribute(Qt::WA_DontShowOnScreen);
+        mainWindow.resize(1440, 890);
+        QTimer::singleShot(4200, qtApp, [&] { qtApp->exit(checkRobot(mainWindow)); });
+    }
+#endif
     mainWindow.show();
     if (!args.listFilepathToOpen.empty()) {
         QTimer::singleShot(0, qtApp, [&]{ mainWindow.openDocumentsFromList(args.listFilepathToOpen); });
@@ -450,10 +463,17 @@ int main(int argc, char* argv[])
 
     Mayo::QtOpenGlUtils::platformSetup(argc, argv);
 
-    QCoreApplication::setOrganizationName("Fougue");
-    QCoreApplication::setOrganizationDomain("www.fougue.pro");
-    QCoreApplication::setApplicationName("Mayo");
+    // Keep the fork's preferences and recent files separate from upstream Mayo.
+    QCoreApplication::setOrganizationName("jiz322");
+    QCoreApplication::setOrganizationDomain("jiz322.github.io");
+    QCoreApplication::setApplicationName("Mayo Robotics");
     QCoreApplication::setApplicationVersion(QString::fromUtf8(Mayo::strVersion));
+#ifdef MAYO_ROBOTICS_VIEW_TESTS
+    if (qEnvironmentVariableIsSet("MAYO_RUN_VIEW_TEST")) {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QDir::currentPath() + "/testsettings");
+    }
+#endif
     QApplication app(argc, argv);
 
     // Run Mayo application GUI

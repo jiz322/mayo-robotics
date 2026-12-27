@@ -23,6 +23,8 @@
 #include <AIS_Trihedron.hxx>
 #include <Geom_Axis2Placement.hxx>
 #include <Graphic3d_GraphicDriver.hxx>
+#include <SelectMgr_SelectionManager.hxx>
+#include <StdSelect_ViewerSelector3d.hxx>
 #include <V3d_TypeOfOrientation.hxx>
 
 #include <cmath>
@@ -260,6 +262,53 @@ TreeNodeId GuiDocument::nodeFromGraphicsObject(const GraphicsObjectPtr& gfxObjec
             return it->second;
     }
 
+    return 0;
+}
+
+TreeNodeId GuiDocument::visibilityNodeAt(int x, int y, bool hidden)
+{
+    auto selector = m_gfxScene.mainSelector();
+    // Erased objects retain their sensitive geometry. Enable just their picking
+    // for this query. Do not display them, change the tree or disturb selection.
+    std::vector<GraphicsObjectPtr> activated;
+    auto restore = gsl::finally([&] {
+        for (const auto& obj : activated) {
+            auto context = GraphicsUtils::AisObject_contextPtr(obj);
+            context->SelectionManager()->Deactivate(obj, obj->GlobalSelectionMode());
+        }
+        selector->ClearPicked();
+    });
+
+    if (hidden) {
+        for (const auto& entity : m_vecGraphicsEntity) {
+            for (const auto& item : entity.vecObject) {
+                const auto& obj = item.ptr;
+                auto context = GraphicsUtils::AisObject_contextPtr(obj);
+                if (!context || context->IsDisplayed(obj))
+                    continue;
+
+                const auto& mgr = context->SelectionManager();
+                const int mode = obj->GlobalSelectionMode();
+                if (mode >= 0 && !mgr->IsActivated(obj, mode)) {
+                    activated.push_back(obj);
+                    mgr->Activate(obj, mode);
+                }
+            }
+        }
+    }
+
+    selector->Pick(x, y, m_v3dView);
+    for (int i = 1; i <= selector->NbPicked(); ++i) {
+        const auto owner = selector->Picked(i);
+        if (!owner || !owner->HasSelectable())
+            continue;
+        const auto obj = GraphicsObjectPtr::DownCast(owner->Selectable());
+        if (isAisViewCubeObject(obj))
+            return 0;
+        const TreeNodeId id = this->nodeFromGraphicsObject(obj);
+        if (id != 0 && (this->nodeVisibleState(id) == CheckState::Off) == hidden)
+            return id;
+    }
     return 0;
 }
 
@@ -591,6 +640,8 @@ void GuiDocument::onDocumentEntityAdded(TreeNodeId entityTreeNodeId)
 
 void GuiDocument::onDocumentEntityAboutToBeDestroyed(TreeNodeId entityTreeNodeId)
 {
+    if (m_document->robot && entityTreeNodeId == m_document->firstEntityNodeId())
+        m_document->robot.reset();
     this->unmapEntity(entityTreeNodeId);
     // Recompute bounding box
     m_gfxBoundingBox.SetVoid();
