@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mayo Robotics STEP motion, version 1",
+  "type": "object",
+  "required": [
+    "joints"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "bindings": {
+      "type": "object",
+      "description": "Link name to STEP occurrence IDs or names. An empty array declares a virtual link.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/key"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/key"
+            },
+            "uniqueItems": true
+          }
+        ]
+      }
+    },
+    "joints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/joint"
+      }
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "vector": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "limits": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "type": "number",
+          "maximum": 0
+        },
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ],
+      "not": {
+        "const": [
+          0,
+          0
+        ]
+      }
+    },
+    "joint": {
+      "type": "object",
+      "required": [
+        "name",
+        "parent",
+        "child",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/key"
+        },
+        "parent": {
+          "$ref": "#/$defs/key"
+        },
+        "child": {
+          "$ref": "#/$defs/key",
+          "not": {
+            "const": "$world"
+          }
+        },
+        "type": {
+          "enum": [
+            "fixed",
+            "continuous",
+            "revolute",
+            "prismatic"
+          ]
+        },
+        "origin_mm": {
+          "$ref": "#/$defs/vector",
+          "description": "Point on the axis, in millimeters in the unposed STEP world frame."
+        },
+        "axis": {
+          "$ref": "#/$defs/vector",
+          "not": {
+            "const": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "limits_deg": {
+          "$ref": "#/$defs/limits"
+        },
+        "limits_mm": {
+          "$ref": "#/$defs/limits"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "revolute",
+                  "continuous"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "origin_mm",
+              "axis"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "revolute"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "limits_deg"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "limits_deg"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "prismatic"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "axis",
+              "limits_mm"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "limits_mm"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

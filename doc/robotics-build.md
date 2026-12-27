@@ -37,6 +37,8 @@ With CMake older than 3.20, run the last command from `build-check` without `--t
 | --- | --- |
 | `robotics.visibility` | STEP and assembly visibility, isolation, selection and shortcut behavior |
 | `robotics.arm` | Primitive geometry, continuous rotation, prismatic motion, mimic and fixed joints |
+| `robotics.step_json` | Native STEP geometry, JSON priority, occurrence IDs, rotated linear travel, invalid definitions, export, detach and reload |
+| `robotics.step_urdf` | The same assembly using a URDF companion and the .stp extension at 1.5 display scaling |
 | `robotics.big_thigh` | All 55 visual instances, six controls, parent-child motion, limits, drags, orbit, zoom and reset |
 | `robotics.big_thigh_hidpi` | The same V9G checks at a Qt display scale of 1.5 |
 
@@ -52,6 +54,7 @@ The reader converts meters to millimeters and keeps angles in radians internally
 
 ## Source map
 
+- [STEP assembly export and motion definitions](../src/app/step_motion.cpp)
 - [URDF reader and joint transforms](../src/app/urdf_robot.cpp)
 - [Joints panel and mouse controls](../src/app/robot_controls.cpp)
 - [Visibility shortcuts](../src/app/widget_gui_document.cpp)
