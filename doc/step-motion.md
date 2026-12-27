@@ -4,7 +4,7 @@ Mayo Robotics reads an assembly from STEP and its motion from a small companion 
 
 ## Try the indexing arm
 
-Extract the [STEP motion demo](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.4/STEP-Motion-Demo.zip) or open [indexer.step](../examples/step-motion/indexer.step) in a checkout. Keep the three files together.
+Extract the [STEP motion demo](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/STEP-Motion-Demo.zip) or open [indexer.step](../examples/step-motion/indexer.step) in a checkout. Keep the three files together.
 
 1. Open **indexer.step**. The Joints panel shows `indexer.joints.json` as the active file.
 2. Left-drag the orange housing to swing the arm. Drag the silver shaft to extend it. In the panel, enter **38°** for swing and **24 mm** for extend. Press **F** over the viewport to fit the result.

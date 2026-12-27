@@ -10,7 +10,7 @@ Assimp enables mesh-backed robots such as Big Thigh. Without it you can use the 
 
 ## Configure and build
 
-Start in a compiler environment with CMake and Ninja on PATH. Make the Qt, Open CASCADE and Assimp development packages visible to CMake using `CMAKE_PREFIX_PATH` or their package directories (`Qt5_DIR`, `OpenCASCADE_DIR`, `assimp_DIR`).
+Start in a compiler environment with CMake and Ninja on PATH. Make the Qt, Open CASCADE and Assimp development packages visible to CMake using `CMAKE_PREFIX_PATH` or their package directories (`Qt5_DIR`, `OpenCASCADE_DIR`, `assimp_DIR`). Reconfigure existing builds to include the new measurement source.
 
 ```sh
 git clone --branch main https://github.com/jiz322/mayo-robotics.git
@@ -35,7 +35,8 @@ With CMake older than 3.20, run the last command from `build-check` without `--t
 
 | Test | What it checks |
 | --- | --- |
-| `robotics.visibility` | STEP and assembly visibility, isolation, selection and shortcut behavior |
+| `robotics.visibility` | Tab and Shift+Tab highlight colors, selection preservation, isolation, document switching, selected face normals and measurements at 100% |
+| `robotics.measure_4k` | The same picks at 225%, including hole rim and axis spacing, point distances, angles, unit conversion, and restoring classic tools |
 | `robotics.arm` | Primitive geometry, continuous rotation, prismatic motion, mimic and fixed joints |
 | `robotics.step_json` | Native STEP geometry, JSON priority, occurrence IDs, rotated linear travel, invalid definitions, export, detach and reload |
 | `robotics.step_urdf` | The same assembly using a URDF companion and the .stp extension at 1.5 display scaling |
@@ -57,6 +58,7 @@ The reader converts meters to millimeters and keeps angles in radians internally
 - [STEP assembly export and motion definitions](../src/app/step_motion.cpp)
 - [URDF reader and joint transforms](../src/app/urdf_robot.cpp)
 - [Joints panel and mouse controls](../src/app/robot_controls.cpp)
+- [Measurement panel, picking and dimensions](../src/app/quick_measure.cpp)
 - [Visibility shortcuts](../src/app/widget_gui_document.cpp)
 - [Graphics picking and visibility](../src/gui/gui_document.cpp)
 - [Integration tests](../tests/robotics)

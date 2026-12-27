@@ -7,7 +7,7 @@
 
 namespace Mayo {
 
-const char strVersion[] = "@Mayo_Version@+robot.4";
+const char strVersion[] = "@Mayo_Version@+robot.5";
 const char strVersionCommitId[] = "@Mayo_VersionCommit@";
 const unsigned versionRevisionNumber = @Mayo_VersionRevNum@;
 const unsigned versionMajor = @Mayo_VersionMajor@;
