@@ -1,0 +1,59 @@
+# Build and test Mayo Robotics
+
+Use the `main` branch of [jiz322/mayo-robotics](https://github.com/jiz322/mayo-robotics). The upstream `develop` branch does not contain the fork's robotics features.
+
+## Dependencies
+
+The tested Windows x64 build uses MSVC 2022, C++17, CMake, Ninja, Qt 5.15, Open CASCADE 7.9.3, and Assimp 6.0.5. Use matching architectures and runtime libraries. See Mayo’s upstream setup guides for [Windows](https://github.com/fougue/mayo/wiki/Build-instructions-for-Windows), [Linux](https://github.com/fougue/mayo/wiki/Build-instructions-for-Linux) and [macOS](https://github.com/fougue/mayo/wiki/Build-instructions-for-macOS). The robotics changes have been tested on Windows x64.
+
+Assimp enables mesh-backed robots such as Big Thigh. Without it you can use the primitive-only inspection arm. The URDF reader belongs to the graphical viewer. The upstream `mayo-conv` CLI does not implement this interactive workflow.
+
+## Configure and build
+
+Start in a compiler environment with CMake and Ninja on PATH. Make the Qt, Open CASCADE and Assimp development packages visible to CMake using `CMAKE_PREFIX_PATH` or their package directories (`Qt5_DIR`, `OpenCASCADE_DIR`, `assimp_DIR`).
+
+```sh
+git clone --branch main https://github.com/jiz322/mayo-robotics.git
+cd mayo-robotics
+cmake -S . -B build-robotics -G Ninja -DCMAKE_BUILD_TYPE=Release -DMayo_BuildPluginAssimp=ON -DMayo_BuildConvCli=OFF
+cmake --build build-robotics --target mayo --parallel
+```
+
+The executable is `build-robotics/mayo` or `build-robotics/mayo.exe`. Make the matching runtime libraries and Qt platform plugins available before launching. If your Windows SDK layout supports Mayo’s deployment step, configure with `-DMayo_PostBuildCopyRuntimeDLLs=ON`. The binary in the Windows release is renamed `mayo-robotics.exe` so it can live alongside the upstream executable.
+
+## Viewer integration tests
+
+For a local test build, run the following from the repository root. Use a desktop session with a working OpenGL driver. Qt creates a hidden window and dispatches input events to the real 3D view. Run the same release configuration with the same dependencies and make its DLLs and plugins available before running CTest.
+
+```sh
+cmake -S . -B build-check -G Ninja -DCMAKE_BUILD_TYPE=Release -DMayo_BuildPluginAssimp=ON -DMayo_BuildConvCli=OFF -DMayo_RoboticsViewTests=ON
+cmake --build build-check --target mayo --parallel
+ctest --test-dir build-check -C Release -R robotics --output-on-failure
+```
+
+With CMake older than 3.20, run the last command from `build-check` without `--test-dir build-check`.
+
+| Test | What it checks |
+| --- | --- |
+| `robotics.visibility` | STEP and assembly visibility, isolation, selection and shortcut behavior |
+| `robotics.arm` | Primitive geometry, continuous rotation, prismatic motion, mimic and fixed joints |
+| `robotics.big_thigh` | All 55 visual instances, six controls, parent-child motion, limits, drags, orbit, zoom and reset |
+| `robotics.big_thigh_hidpi` | The same V9G checks at a Qt display scale of 1.5 |
+
+Each test gets its own directory under `build-check/robotics-tests` with isolated settings and results. The robot tests also capture the initial and posed views. The two Big Thigh tests require Assimp. The test harness is excluded from the default build.
+
+## Import details
+
+Open one expanded URDF per document. Relative mesh paths resolve from the URDF directory. The reader also accepts local absolute paths, `file://` URIs and common local `package://` layouts. It searches nearby package roots and the directories supplied through `ROS_PACKAGE_PATH`, `AMENT_PREFIX_PATH` and `CMAKE_PREFIX_PATH`.
+
+Visual geometry can be a box, cylinder, sphere, STL, OBJ, DAE, PLY or GLB. A link without visual elements falls back to collision geometry. URDF colors and scale are supported. Use **Import notes** to identify missing geometry, locked joints and unsupported joint types. Floating and planar joints stay at their origins.
+
+The reader converts meters to millimeters and keeps angles in radians internally. The joints panel displays millimeters and degrees. A link’s world transform is its parent’s transform followed by the URDF joint origin and its axis motion. The visual origin is applied last. Pose changes update scene objects without rewriting the CAD document or the input files.
+
+## Source map
+
+- [URDF reader and joint transforms](../src/app/urdf_robot.cpp)
+- [Joints panel and mouse controls](../src/app/robot_controls.cpp)
+- [Visibility shortcuts](../src/app/widget_gui_document.cpp)
+- [Graphics picking and visibility](../src/gui/gui_document.cpp)
+- [Integration tests](../tests/robotics)
