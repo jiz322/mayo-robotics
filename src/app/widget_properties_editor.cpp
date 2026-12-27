@@ -186,9 +186,8 @@ QTreeWidgetItem* WidgetPropertiesEditor::Private::addLineWidgetItem(QWidget* wid
     treeItem->setFlags(Qt::ItemIsEnabled);
     treeItem->setFirstColumnSpanned(true);
     if (height > 0) {
-        const double pixelRatio = this->ui->treeWidget_Browser->devicePixelRatioF();
-        treeItem->setSizeHint(0, QSize(100 * pixelRatio, height));
-        treeItem->setSizeHint(1, QSize(100 * pixelRatio, height));
+        treeItem->setSizeHint(0, QSize(100, height));
+        treeItem->setSizeHint(1, QSize(100, height));
     }
 
     this->vecLineWidget.push_back(widget);

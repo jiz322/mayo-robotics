@@ -10,6 +10,7 @@
 #include "qtopengl_utils.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtGui/QGuiApplication>
 
 #include <Aspect_NeutralWindow.hxx>
 #include <OpenGl_Caps.hxx>
@@ -135,15 +136,14 @@ void platformSetup([[maybe_unused]]int argc, [[maybe_unused]]char* argv[])
         qputenv("QSG_RENDER_LOOP", "basic");
     */
 
-// Enable auto-scaling for high-density screens and fractional scale factors(this is default since Qt6)
-/*
+    // Keep widget geometry in logical pixels. OCCT receives framebuffer coordinates.
 #if (QT_VERSION_MAJOR == 5)
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
   #if (QT_VERSION_MINOR >= 14)
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
   #endif
 #endif
-*/
 }
 
 QSurfaceFormat surfaceFormat(QSurfaceFormat::OpenGLContextProfile profile, bool debug)

@@ -30,11 +30,18 @@
 #include <QTimer>
 #include <QKeyEvent>
 #include <QAction>
+#include <QWidgetAction>
 #include <V3d_View.hxx>
 #include <cmath>
 #include <set>
 #include <StdSelect_ViewerSelector3d.hxx>
 #include <Graphic3d_Camera.hxx>
+#include <AIS_ConnectedInteractive.hxx>
+#include <AIS_Shape.hxx>
+#include <BRepAdaptor_Surface.hxx>
+#include <BRepLProp_SLProps.hxx>
+#include <IntCurvesFace_ShapeIntersector.hxx>
+#include <gp_Lin.hxx>
 
 namespace Mayo {
 namespace {
@@ -75,6 +82,62 @@ public:
     void wheelEvent(QWheelEvent* e) override { e->ignore(); }
 };
 
+class DragSensitivity : public QWidget {
+public:
+    enum Kind { Joint, Orbit };
+    explicit DragSensitivity(Kind kind)
+        : settingKey(kind == Orbit ? "robot/orbitSensitivity" : "robot/dragSensitivity")
+    {
+        auto line = new QHBoxLayout(this);
+        line->setContentsMargins(0, 0, 0, 0);
+        auto label = new QLabel(kind == Orbit ? "Orbit sensitivity" : "Drag sensitivity");
+        const QString id = kind == Orbit ? "orbitSensitivity" : "dragSensitivity";
+        m_slider = new JointSlider(Qt::Horizontal);
+        m_slider->setObjectName(id + "Slider");
+        m_slider->setAccessibleName(label->text());
+        m_slider->setRange(10, 300);
+        m_slider->setPageStep(10);
+        m_field = new JointField;
+        m_field->setObjectName(id);
+        m_field->setAccessibleName(label->text());
+        m_field->setDecimals(0);
+        m_field->setRange(m_slider->minimum(), m_slider->maximum());
+        m_field->setSingleStep(10);
+        m_field->setSuffix("%");
+        m_field->setKeyboardTracking(false);
+        m_field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        m_field->setAlignment(Qt::AlignCenter);
+        m_field->setFixedSize(64, 32);
+        label->setBuddy(m_field);
+        line->addWidget(label);
+        line->addWidget(m_slider, 1);
+        line->addWidget(m_field);
+        setToolTip(kind == Orbit
+                ? "Hold the middle button and drag to rotate the view. 100% is the original speed."
+                : "Drag a link to move its joint. Hold Shift for one-tenth speed.");
+        connect(m_slider, &QSlider::valueChanged, m_field, &QDoubleSpinBox::setValue);
+        connect(m_field, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
+            [this](double percent) { m_slider->setValue(qRound(percent)); });
+        connect(m_slider, &QSlider::valueChanged, this,
+            [this](int percent) { QSettings().setValue(settingKey, percent); });
+        reload();
+    }
+
+    double factor() const { return m_slider->value() / 100.; }
+
+    void reload()
+    {
+        const int value = QSettings().value(settingKey, 100).toInt();
+        const QSignalBlocker block(m_slider);
+        m_field->setValue(value >= m_slider->minimum() && value <= m_slider->maximum() ? value : 100);
+    }
+
+private:
+    const char* settingKey;
+    JointSlider* m_slider = nullptr;
+    JointField* m_field = nullptr;
+};
+
 class Controls : public QObject {
 public:
     WidgetGuiDocument* owner;
@@ -83,6 +146,9 @@ public:
     ButtonFlat *explode, *measure;
     QToolButton *mode, *panelToggle;
     QWidget* panel = nullptr;
+    DragSensitivity* sensitivity = nullptr;
+    DragSensitivity *orbit = nullptr, *menuOrbit = nullptr;
+    QMenu* views = nullptr;
     QScrollArea* scroll = nullptr;
     QLabel* info = nullptr;
     struct Row {
@@ -104,6 +170,10 @@ public:
     QPoint press, last;
     bool moved = false, pinned = false;
     gp_Pnt pivot, grab;
+    gp_Vec localNormal;
+    gp_Lin localRay;
+    TreeNodeId normalNode = 0;
+    double orbitSpeed = 1.;
     double initial = 0;
     TreeNodeId picked = 0;
     QRubberBand* band = nullptr;
@@ -124,16 +194,19 @@ public:
         mode->setPopupMode(QToolButton::InstantPopup);
         mode->setMinimumWidth(131);
         mode->setStyleSheet("QToolButton{font: 12px 'Segoe UI';padding:4px 13px 4px 5px;}");
-        mode->setToolTip("Mouse controls\nMiddle drag: orbit   •   Ctrl + middle: pan\n"
-                         "Wheel: zoom at pointer   •   Double middle: fit\nLeft drag: move link   •   Right "
-                         "drag: rotate link");
+        mode->setToolTip("Middle drag to orbit • Middle-click a pivot • F to fit and clear the pivot\n"
+                         "Ctrl + middle to pan • Wheel to zoom • Space for views\n"
+                         "Adjust orbit sensitivity in this menu.");
         auto menu = new QMenu(mode);
         mode->setMenu(menu);
         auto props = AppModule::get()->properties();
+        initViewKeys();
+        enableViewKeys(props->navigationStyle.value() == Style::SolidWorks);
         mode->setText(styleName(props->navigationStyle));
         auto conn = AppModule::get()->settings()->signalChanged.connectSlot([=](const Property* p) {
             if (p == &props->navigationStyle) {
                 mode->setText(styleName(props->navigationStyle));
+                enableViewKeys(props->navigationStyle.value() == Style::SolidWorks);
                 cancel();
             }
         });
@@ -147,6 +220,18 @@ public:
             connect(a, &QAction::triggered, this, [=] { props->navigationStyle.setValue(s); });
         }
         menu->addSeparator();
+        auto orbitAction = new QWidgetAction(menu);
+        menuOrbit = new DragSensitivity(DragSensitivity::Orbit);
+        menuOrbit->setMinimumWidth(300);
+        menuOrbit->setContentsMargins(10, 4, 10, 4);
+        menuOrbit->setStyleSheet("QLabel,QDoubleSpinBox{font:14px 'Segoe UI';}");
+        orbitAction->setDefaultWidget(menuOrbit);
+        menu->addAction(orbitAction);
+        connect(menu, &QMenu::aboutToShow, menuOrbit, &DragSensitivity::reload);
+        connect(menu, &QMenu::aboutToHide, this, [this] {
+            if (orbit)
+                orbit->reload();
+        });
         auto rev = menu->addAction("Reverse SOLIDWORKS wheel");
         rev->setCheckable(true);
         auto readPref = [=] {
@@ -175,6 +260,7 @@ public:
             if (panel)
                 panel->setVisible(on);
         });
+        view->setFocusPolicy(Qt::ClickFocus);
         view->installEventFilter(this);
         auto boundsConn = doc->signalGraphicsBoundingBoxChanged.connectSlot([this](const Bnd_Box&) {
             if (doc->document()->robot != robot)
@@ -308,6 +394,8 @@ public:
             panel->hide();
             panel->deleteLater();
             panel = nullptr;
+            sensitivity = nullptr;
+            orbit = nullptr;
         }
         robot = doc->document()->robot;
         explode->setVisible(!robot);
@@ -385,6 +473,10 @@ public:
         robotName->setMinimumWidth(1);
         robotName->setToolTip(robot->name);
         layout->addWidget(robotName);
+        orbit = new DragSensitivity(DragSensitivity::Orbit);
+        layout->addWidget(orbit);
+        sensitivity = new DragSensitivity(DragSensitivity::Joint);
+        layout->addWidget(sensitivity);
         scroll = new QScrollArea;
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setWidgetResizable(true);
@@ -420,8 +512,8 @@ public:
             row.box = new QFrame;
             row.box->setObjectName("jointRow");
             auto l = new QVBoxLayout(row.box);
-            l->setContentsMargins(8, 7, 8, 7);
-            l->setSpacing(4);
+            l->setContentsMargins(8, 3, 8, 3);
+            l->setSpacing(2);
             auto line = new QHBoxLayout;
             auto name = new QLabel;
             name->setObjectName("jointName");
@@ -437,6 +529,7 @@ public:
             spin->setKeyboardTracking(false);
             spin->setDecimals(3);
             spin->setFixedWidth(137);
+            spin->setMaximumHeight(44);
             spin->setRange(j.continuous() ? -360000. : j.low * j.displayFactor(),
                 j.continuous() ? 360000. : j.high * j.displayFactor());
             spin->setSingleStep(j.linear() ? 0.5 : 1.);
@@ -506,7 +599,7 @@ public:
         info = new QLabel;
         info->setTextFormat(Qt::PlainText);
         info->setWordWrap(true);
-        info->setText("Drag a link in SOLIDWORKS mode or edit a joint above.");
+        info->setText("Drag a link in SOLIDWORKS mode. Hold Shift for finer movement.");
         layout->addWidget(info);
         static_cast<QHBoxLayout*>(owner->layout())->addWidget(panel);
         panelToggle->setChecked(true);
@@ -612,20 +705,174 @@ public:
         owner->controller()->signalViewScaled.send();
         owner->view()->redraw();
     }
-    void rotate(QPoint p)
+    gp_Pnt modelCenter() const
+    {
+        // Wheel zoom and pan translate the camera target. Recompute the pivot
+        // from the posed, visible geometry once per gesture, never per pixel.
+        const auto box = doc->graphicsBoundingBox(GuiDocument::OnlyVisibleGraphics);
+        if (box.IsVoid() || box.IsOpen())
+            return doc->v3dView()->Camera()->Center();
+        return gp_Pnt((box.CornerMin().XYZ() + box.CornerMax().XYZ()) * .5);
+    }
+    void rotate(double horizontal, double vertical, double roll = 0.)
     {
         const auto v = doc->v3dView();
         auto cam = v->Camera();
-        gp_Pnt center = pinned ? pivot : cam->Center();
-        gp_Trsf yaw, pitch;
-        yaw.SetRotation(
-            gp_Ax1(center, cam->OrthogonalizedUp()), (last.x() - p.x()) * pi / std::max(100, view->width()));
-        pitch.SetRotation(
-            gp_Ax1(center, cam->SideRight()), (p.y() - last.y()) * pi / std::max(100, view->height()));
-        cam->Transform(yaw * pitch);
+        gp_Trsf yaw, pitch, twist;
+        yaw.SetRotation(gp_Ax1(pivot, cam->OrthogonalizedUp()), horizontal);
+        pitch.SetRotation(gp_Ax1(pivot, cam->SideRight()), vertical);
+        twist.SetRotation(gp_Ax1(pivot, cam->Direction()), roll);
+        cam->Transform(yaw * pitch * twist);
         v->ZFitAll();
     }
-    void drag(QPoint p)
+    // Whole-part selection can report a hit without a normal. Intersect only
+    // the clicked part, and only on demand. The ray stays in the part's frame
+    // so moving a joint between the click and Ctrl+8 is supported.
+    gp_Vec faceNormal(GraphicsObjectPtr obj) const
+    {
+        try {
+            if (auto instance = OccHandle<AIS_ConnectedInteractive>::DownCast(obj))
+                obj = instance->ConnectedTo();
+            auto shape = OccHandle<AIS_Shape>::DownCast(obj);
+            if (shape && !shape->Shape().IsNull()) {
+                IntCurvesFace_ShapeIntersector hits;
+                hits.Load(shape->Shape(), Precision::Confusion());
+                hits.Perform(localRay, -Precision::Infinite(), Precision::Infinite());
+                if (hits.IsDone() && hits.NbPnt()) {
+                    int nearest = 1;
+                    for (int i = 2; i <= hits.NbPnt(); ++i)
+                        if (std::abs(hits.WParameter(i)) < std::abs(hits.WParameter(nearest)))
+                            nearest = i;
+                    BRepAdaptor_Surface surface(hits.Face(nearest));
+                    BRepLProp_SLProps props(surface, hits.UParameter(nearest), hits.VParameter(nearest), 1,
+                        Precision::Confusion());
+                    if (props.IsNormalDefined())
+                        return gp_Vec(props.Normal());
+                }
+            }
+        }
+        catch (const Standard_Failure&) {
+            // Fall back to the rendered normal for degenerate or mesh-only geometry.
+        }
+        return localNormal;
+    }
+    void normalTo()
+    {
+        auto cam = doc->v3dView()->Camera();
+        gp_Dir dir = cam->Direction();
+        bool found = false;
+        if (normalNode && doc->nodeVisibleState(normalNode) == CheckState::On
+            && doc->guiApplication()->selectionModel()->isSelected(
+                ApplicationItem({ doc->document(), normalNode }))) {
+            doc->foreachGraphicsObject(normalNode, [&](GraphicsObjectPtr obj) {
+                if (found)
+                    return;
+                const auto normal = faceNormal(obj);
+                if (normal.SquareMagnitude() < 1.e-14)
+                    return;
+                dir = gp_Dir(normal).Transformed(obj->Transformation());
+                if (dir.Dot(cam->Direction()) < 0.)
+                    dir.Reverse();
+                if (dir.IsEqual(cam->Direction(), 1.e-5))
+                    dir.Reverse();
+                found = true;
+            });
+        }
+        if (!found) {
+            const auto old = dir;
+            double best = -1.;
+            for (auto axis : { gp::DX(), gp::DY(), gp::DZ() }) {
+                if (std::abs(old.Dot(axis)) > best) {
+                    best = std::abs(old.Dot(axis));
+                    dir = old.Dot(axis) > 0. ? axis : axis.Reversed();
+                }
+            }
+        }
+        const auto prevUp = cam->OrthogonalizedUp();
+        auto up = std::abs(dir.Dot(prevUp)) < .999 ? prevUp : cam->SideRight();
+        cam->SetDirection(dir);
+        cam->SetUp(dir.Crossed(up).Crossed(dir));
+        fit();
+    }
+    void initViewKeys()
+    {
+        views = new QMenu(view);
+        views->setObjectName("standardViews");
+        auto add = [&](const QString& text, int key, auto fn) {
+            auto action = views->addAction(text);
+            action->setShortcut(QKeySequence(key));
+            view->addAction(action);
+            connect(action, &QAction::triggered, this, [this, fn] {
+                if (button != Qt::NoButton)
+                    return;
+                doc->stopViewCameraAnimation();
+                fn();
+            });
+        };
+        const V3d_TypeOfOrientation projections[]
+            = { V3d_Yneg, V3d_Ypos, V3d_Xneg, V3d_Xpos, V3d_Zpos, V3d_Zneg, V3d_XposYnegZpos };
+        const char* names[] = { "Front", "Back", "Left", "Right", "Top", "Bottom", "Isometric" };
+        for (int i = 0; i < 7; ++i) {
+            add(names[i], Qt::CTRL | (Qt::Key_1 + i), [this, projection = projections[i]] {
+                doc->v3dView()->SetProj(projection);
+                fit();
+            });
+        }
+        add("Normal to", Qt::CTRL | Qt::Key_8, [this] { normalTo(); });
+        views->addSeparator();
+        add("Zoom to fit", Qt::Key_F, [this] { fit(); });
+        add("Zoom out", Qt::Key_Z, [this] { zoomAt(view->rect().center(), 1.18); });
+        add("Zoom in", Qt::SHIFT | Qt::Key_Z, [this] { zoomAt(view->rect().center(), 1. / 1.18); });
+    }
+    void enableViewKeys(bool enabled)
+    {
+        for (auto action : views->actions())
+            action->setEnabled(enabled);
+    }
+    bool viewKey(QKeyEvent* e)
+    {
+        const int key = e->key();
+        const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+        const bool pressKey = e->type() == QEvent::KeyPress;
+        if (key == Qt::Key_Space && mods == Qt::NoModifier) {
+            if (pressKey && !e->isAutoRepeat())
+                views->popup(view->mapToGlobal(view->rect().center()));
+            return true;
+        }
+        const int dx = (key == Qt::Key_Right) - (key == Qt::Key_Left);
+        const int dy = (key == Qt::Key_Down) - (key == Qt::Key_Up);
+        if ((dx || dy)
+            && (mods == Qt::NoModifier || mods == Qt::ShiftModifier || mods == Qt::ControlModifier
+                || (dx && mods == Qt::AltModifier))) {
+            if (pressKey) {
+                doc->stopViewCameraAnimation();
+                if (mods == Qt::ControlModifier) {
+                    const auto delta = physical(QPoint(dx, -dy) * 20);
+                    doc->v3dView()->Pan(delta.x(), delta.y());
+                }
+                else {
+                    if (!pinned)
+                        pivot = modelCenter();
+                    const double angle = mods == Qt::ShiftModifier ? pi / 2 : pi / 12;
+                    if (mods == Qt::AltModifier)
+                        rotate(0., 0., angle * dx);
+                    else
+                        rotate(-angle * dx, angle * dy);
+                }
+                owner->view()->redraw();
+            }
+            return true;
+        }
+        for (auto action : views->actions()) {
+            if (!action->isSeparator() && action->shortcut() == QKeySequence(int(mods) | key)) {
+                if (pressKey)
+                    action->trigger();
+                return true;
+            }
+        }
+        return false;
+    }
+    void drag(QPoint p, bool fine)
     {
         auto& j = robot->joints[dragId];
         const gp_Pnt origin = gp::Origin().Transformed(j.frame);
@@ -656,8 +903,12 @@ public:
             else {
                 dq = (mouseDelta.x() - mouseDelta.y()) * .008;
             }
-            dq = std::clamp(dq, -pi / 3, pi / 3);
         }
+        dq *= sensitivity->factor();
+        if (!j.linear())
+            dq = std::clamp(dq, -pi / 3, pi / 3);
+        if (fine)
+            dq *= .1;
         change(dragId, j.q + dq);
     }
     void choose(QPoint p, bool multi)
@@ -767,8 +1018,17 @@ public:
     {
         cancel();
         doc->stopViewCameraAnimation();
+        view->setFocus(Qt::MouseFocusReason);
         button = e->button();
         last = press = e->pos();
+        if (button == Qt::LeftButton)
+            normalNode = 0;
+        if (button == Qt::MiddleButton) {
+            if (!pinned)
+                pivot = modelCenter();
+            menuOrbit->reload();
+            orbitSpeed = menuOrbit->factor();
+        }
         auto at = physical(press);
         auto selector = doc->graphicsScene()->mainSelector();
         selector->Pick(at.x(), at.y(), doc->v3dView());
@@ -777,9 +1037,21 @@ public:
             if (hit && hit->HasSelectable()) {
                 picked = doc->nodeFromGraphicsObject(GraphicsObjectPtr::DownCast(hit->Selectable()));
                 grab = selector->PickedPoint(1);
+                if (picked && button == Qt::LeftButton) {
+                    const auto& n = selector->PickedData(1).Normal;
+                    const auto obj = GraphicsObjectPtr::DownCast(hit->Selectable());
+                    const auto inv = obj->Transformation().Inverted();
+                    const auto camera = doc->v3dView()->Camera();
+                    const auto ray = camera->IsOrthographic() ? camera->Direction()
+                                                              : gp_Dir(gp_Vec(camera->Eye(), grab));
+                    localRay = gp_Lin(grab, ray).Transformed(inv);
+                    localNormal = gp_Vec(n.x(), n.y(), n.z()).Transformed(inv);
+                    normalNode = picked;
+                }
             }
         }
-        if (!robot || !picked || button == Qt::MiddleButton || e->modifiers() != Qt::NoModifier)
+        if (!robot || !picked || button == Qt::MiddleButton
+            || (e->modifiers() != Qt::NoModifier && e->modifiers() != Qt::ShiftModifier))
             return;
         for (const auto& obj : objects)
             if (obj.id == picked) {
@@ -813,17 +1085,18 @@ public:
                 zoomAt(view->rect().center(), std::exp((p.y() - last.y()) * .008));
             }
             else if (mods.testFlag(Qt::AltModifier)) {
-                v->SetTwist(v->Twist() + (p.x() - last.x()) * .01);
+                rotate(0., 0., (p.x() - last.x()) * .01 * orbitSpeed);
             }
             else {
                 view->setCursor(Qt::ClosedHandCursor);
-                rotate(p);
+                rotate((last.x() - p.x()) * pi * orbitSpeed / std::max(100, view->width()),
+                    (p.y() - last.y()) * pi * orbitSpeed / std::max(100, view->height()));
             }
             owner->view()->redraw();
         }
         else if (dragId >= 0) {
             view->setCursor(Qt::ClosedHandCursor);
-            drag(p);
+            drag(p, mods.testFlag(Qt::ShiftModifier));
         }
         else if (!picked && button == Qt::LeftButton) {
             if (!band)
@@ -882,6 +1155,14 @@ public:
         if (target != view || owner->controller()->navigationStyle() != Style::SolidWorks)
             return false;
         switch (e->type()) {
+        case QEvent::Show:
+        case QEvent::WindowActivate:
+            // Another document or Mayo window may have changed the shared preference.
+            if (sensitivity)
+                sensitivity->reload();
+            if (orbit)
+                orbit->reload();
+            return false;
         case QEvent::Wheel: {
             auto wheel = static_cast<QWheelEvent*>(e);
             double steps = wheel->angleDelta().y() / 120.;
@@ -925,13 +1206,14 @@ public:
                 finish(mouse);
             return true;
         }
+        case QEvent::ShortcutOverride:
         case QEvent::KeyPress:
-            if (button == Qt::NoButton && static_cast<QKeyEvent*>(e)->key() == Qt::Key_F
-                && static_cast<QKeyEvent*>(e)->modifiers() == Qt::NoModifier) {
-                fit();
+            if (button == Qt::NoButton && viewKey(static_cast<QKeyEvent*>(e))) {
+                e->accept();
                 return true;
             }
-            if (button != Qt::NoButton && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
+            if (e->type() == QEvent::KeyPress && button != Qt::NoButton
+                && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
                 if (dragId >= 0)
                     change(dragId, initial);
                 cancel();

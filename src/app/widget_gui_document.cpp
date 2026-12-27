@@ -16,6 +16,7 @@
 #include "widget_explode_assembly.h"
 #include "widget_grid.h"
 #include "widget_measure.h"
+#include "quick_measure.h"
 #include "widget_occ_view.h"
 #include "widget_occ_view_controller.h"
 #include "qtwidgets_utils.h"
@@ -26,6 +27,7 @@
 #include <QtGui/QGuiApplication>
 #include <QtWidgets/QBoxLayout>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QShortcut>
 #include <QtWidgets/QProxyStyle>
 #include <QtWidgets/QWidgetAction>
 #include <Standard_Version.hxx>
@@ -105,8 +107,14 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     m_btnExplode = this->createViewBtn(widgetBtnsContents, Theme::Icon::Multiple, tr("Explode assemblies"));
     m_btnExplode->setCheckable(true);
 
-    m_btnMeasure = this->createViewBtn(widgetBtnsContents, Theme::Icon::Measure, tr("Measure shapes"));
+    m_btnMeasure = this->createViewBtn(widgetBtnsContents, Theme::Icon::Measure, tr("Measure (M)"));
+    m_btnMeasure->setObjectName("measureShapes");
     m_btnMeasure->setCheckable(true);
+    auto measureKey = new QShortcut(QKeySequence(Qt::Key_M), this);
+    measureKey->setAutoRepeat(false);
+    QObject::connect(measureKey, &QShortcut::activated, this, [this] {
+        m_btnMeasure->setChecked(!m_btnMeasure->isChecked());
+    });
 
     layoutBtns->addWidget(m_btnFitAll);
     this->createMenuViewProjections(widgetBtnsContents);
@@ -247,6 +255,28 @@ void WidgetGuiDocument::toggleWidgetExplode(bool on)
 
 void WidgetGuiDocument::toggleWidgetMeasure(bool on)
 {
+    if (on) {
+        this->exclusiveButtonCheck(m_btnMeasure);
+        if (!m_quickMeasure) {
+            m_quickMeasure = new QuickMeasure(this);
+            static_cast<QHBoxLayout*>(this->layout())->addWidget(m_quickMeasure);
+            QObject::connect(m_quickMeasure, &QuickMeasure::closeRequested, this, [this] {
+                m_btnMeasure->setChecked(false);
+            });
+            QObject::connect(m_quickMeasure, &QuickMeasure::classicRequested, this, [this] {
+                m_quickMeasure->setActive(false);
+                this->toggleClassicMeasure(true);
+            });
+        }
+    }
+    if (m_quickMeasure)
+        m_quickMeasure->setActive(on);
+    if (!on && m_widgetMeasure && !m_widgetMeasure->parentWidget()->isHidden())
+        this->toggleClassicMeasure(false);
+}
+
+void WidgetGuiDocument::toggleClassicMeasure(bool on)
+{
     if (!m_widgetMeasure && on) {
         m_widgetMeasure = new WidgetMeasure(m_guiDoc);
         auto container = this->createWidgetPanelContainer(m_widgetMeasure);
@@ -281,7 +311,7 @@ void WidgetGuiDocument::layoutWidgetPanel(QWidget* panel)
     QWidget* widget = panel ? panel->parentWidget() : nullptr;
     if (widget) {
         const QRect ctrlRect = this->viewControlsRect();
-        const int margin = panel->devicePixelRatio() * Internal_widgetMargin;
+        const int margin = Internal_widgetMargin;
         widget->move(ctrlRect.left(), ctrlRect.bottom() + margin);
     }
 }
@@ -304,13 +334,12 @@ ButtonFlat* WidgetGuiDocument::createViewBtn(QWidget* parent, Theme::Icon icon, 
     ;
 
     auto btn = new ButtonFlat(parent);
-    const double pxRatio = btn->devicePixelRatio();
     btn->setBackgroundBrush(bkgndColor);
     btn->setCheckedBrush(mayoTheme()->color(Theme::Color::ButtonView3d_Checked));
     btn->setHoverBrush(mayoTheme()->color(Theme::Color::ButtonView3d_Hover));
     btn->setIcon(mayoTheme()->icon(icon));
-    btn->setIconSize(pxRatio * QSize{24, 24});
-    btn->setFixedSize(pxRatio * QSize{40, 40});
+    btn->setIconSize(QSize{24, 24});
+    btn->setFixedSize(QSize{40, 40});
     btn->setToolTip(tooltip);
     return btn;
 }
@@ -419,6 +448,11 @@ void WidgetGuiDocument::isolateSelection()
 
 bool WidgetGuiDocument::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == m_qtOccView->widget()
+        && (event->type() == QEvent::ScreenChangeInternal || event->type() == QEvent::Show
+            || event->type() == QEvent::Resize)) {
+        m_guiDoc->setDevicePixelRatio(m_qtOccView->widget()->devicePixelRatioF());
+    }
     if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease
             && event->type() != QEvent::ShortcutOverride)
         return false;
@@ -535,7 +569,7 @@ QRect WidgetGuiDocument::viewControlsRect() const
 
 void WidgetGuiDocument::layoutViewControls()
 {
-    const int margin = this->devicePixelRatio() * 2 * Internal_widgetMargin;
+    const int margin = 2 * Internal_widgetMargin;
     auto fnGetViewControlsPos = [=]() -> QPoint {
         if (m_guiDoc->viewTrihedronMode() == GuiDocument::ViewTrihedronMode::AisViewCube) {
             const int viewCubeBndSize = m_guiDoc->aisViewCubeBoundingSize() / m_guiDoc->devicePixelRatio();

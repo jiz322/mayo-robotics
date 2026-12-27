@@ -24,6 +24,7 @@ class WidgetClipPlanes;
 class WidgetExplodeAssembly;
 class WidgetGrid;
 class WidgetMeasure;
+class QuickMeasure;
 
 // QWidget providing user-interaction with a GuiDocument object
 class WidgetGuiDocument : public QWidget {
@@ -52,6 +53,7 @@ private:
     void toggleWidgetClipPlanes(bool on);
     void toggleWidgetExplode(bool on);
     void toggleWidgetMeasure(bool on);
+    void toggleClassicMeasure(bool on);
     void exclusiveButtonCheck(const ButtonFlat* btn);
 
     void createMenuViewProjections(QWidget* container);
@@ -76,6 +78,7 @@ private:
     WidgetExplodeAssembly* m_widgetExplodeAsm = nullptr;
     WidgetGrid* m_widgetGrid = nullptr;
     WidgetMeasure* m_widgetMeasure = nullptr;
+    QuickMeasure* m_quickMeasure = nullptr;
     QRect m_rectControls;
 
     ButtonFlat* m_btnFitAll = nullptr;

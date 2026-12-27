@@ -34,6 +34,7 @@
 #include <QtCore/QTimer>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QShortcut>
 
 #include <algorithm>
 #include <cassert>
@@ -84,6 +85,13 @@ WidgetMainControl::WidgetMainControl(GuiApplication* guiApp, QWidget* parent)
     m_ui->listView_OpenedDocuments->setModel(guiDocModel);
 
     // "Window" actions and navigation in documents
+    auto cycle = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Tab), this);
+    cycle->setObjectName("cycleDocuments");
+    QObject::connect(cycle, &QShortcut::activated, this, [this] {
+        const int count = m_ui->combo_GuiDocuments->count();
+        if (count > 1)
+            this->setCurrentDocumentIndex((this->currentDocumentIndex() + 1) % count);
+    });
     QObject::connect(
         m_ui->combo_GuiDocuments, qOverload<int>(&QComboBox::currentIndexChanged),
         this, &WidgetMainControl::onCurrentDocumentIndexChanged
@@ -601,6 +609,8 @@ void WidgetMainControl::onWidgetFileSystemLocationActivated(const QFileInfo& loc
 void WidgetMainControl::onCurrentDocumentIndexChanged(int idx)
 {
     m_ui->stack_GuiDocuments->setCurrentIndex(idx);
+    if (auto doc = this->currentWidgetGuiDocument())
+        doc->view()->widget()->setFocus(Qt::OtherFocusReason);
     QAbstractItemView* view = m_ui->listView_OpenedDocuments;
     view->setCurrentIndex(view->model()->index(idx, 0));
 

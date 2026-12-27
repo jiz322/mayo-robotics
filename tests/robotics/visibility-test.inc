@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "widget_gui_document.h"
+#include "widget_main_control.h"
+#include "../base/application.h"
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QWindow>
 #include <QTreeWidget>
 #include <QFile>
 #include <QTextStream>
 #include <XCAFDoc_ShapeTool.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeCylinder.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
+#include <QComboBox>
+#include <QLabel>
+#include <QPushButton>
+#include "button_flat.h"
 #include <QDialog>
 namespace Mayo {
 static int visibilityTest(MainWindow& mw)
@@ -183,6 +192,129 @@ static int visibilityTest(MainWindow& mw)
         mod(QEvent::KeyRelease, Qt::Key_Control, Qt::NoModifier);
         check(count() == 4 && g->graphicsScene()->selectionMode() == GraphicsScene::SelectionMode::Single,
             "Releasing Shift before Ctrl resets multi-selection");
+        // Select a known top face. A second Normal To should flip the view.
+        sel->clear();
+        key(Qt::Key_5, Qt::ControlModifier);
+        check(point(50, 8, 28) == first, "Top face under pointer");
+        for (auto t : { QEvent::MouseButtonPress, QEvent::MouseButtonRelease }) {
+            QMouseEvent mouse(t, testViewPosition, testViewPosition, view->mapToGlobal(testViewPosition),
+                Qt::LeftButton, t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                Qt::NoModifier);
+            QCoreApplication::sendEvent(view, &mouse);
+        }
+        check(sel->isSelected(ApplicationItem({ d, first })), "Picked face belongs to selected part");
+        key(Qt::Key_1, Qt::ControlModifier);
+        key(Qt::Key_8, Qt::ControlModifier);
+        const auto normal = v->Camera()->Direction();
+        check(normal.IsParallel(gp::DZ(), 1.e-5), "Ctrl+8 follows the selected face normal");
+        key(Qt::Key_8, Qt::ControlModifier);
+        check(v->Camera()->Direction().IsOpposite(normal, 1.e-5), "Ctrl+8 flips the selected normal");
+        auto pages = mw.findChild<WidgetMainControl*>();
+        auto app = g->guiApplication()->application();
+        auto extraDoc = app->newDocument();
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        check(pages && pages->widgetGuiDocumentCount() == 2, "Two documents in the viewer");
+        QApplication::setActiveWindow(&mw);
+        auto cycle = [&] {
+            auto widget = pages->currentWidgetGuiDocument()->view()->widget();
+            widget->setFocus();
+            QKeyEvent press(QEvent::KeyPress, Qt::Key_Tab, Qt::ControlModifier);
+            QCoreApplication::sendEvent(widget, &press);
+            QKeyEvent release(QEvent::KeyRelease, Qt::Key_Tab, Qt::ControlModifier);
+            QCoreApplication::sendEvent(widget, &release);
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        };
+        pages->setCurrentDocumentIndex(0);
+        cycle();
+        check(pages->currentDocumentIndex() == 1, "Ctrl+Tab switches documents");
+        cycle();
+        check(pages->currentDocumentIndex() == 0, "Ctrl+Tab wraps around");
+        app->closeDocument(extraDoc);
+        sel->clear();
+        TopoDS_Shape plate = BRepPrimAPI_MakeBox(gp_Pnt(24, -42, 0), 72., 28., 6.).Shape();
+        for (double x : { 42., 72. }) {
+            auto tool = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, -28, -1), gp::DZ()), 6., 8.).Shape();
+            plate = BRepAlgoAPI_Cut(plate, tool).Shape();
+        }
+        d->addEntityTreeNode(shapes->AddShape(plate, false));
+        QApplication::setActiveWindow(&mw);
+        view->setFocus();
+        key(Qt::Key_M);
+        auto panel = w->findChild<QWidget*>("quickMeasure");
+        check(panel && panel->isVisible(), "M opens Measure");
+        auto mode = panel->findChild<QComboBox*>("measureMode");
+        auto unit = panel->findChild<QComboBox*>("measureUnit");
+        auto span = panel->findChild<QComboBox*>("measureSpan");
+        auto name = panel->findChild<QLabel*>("measureTitle");
+        auto value = panel->findChild<QLabel*>("measureValue");
+        auto detail = panel->findChild<QLabel*>("measureDetails");
+        auto hint = panel->findChild<QLabel*>("measureHint");
+        auto clear = panel->findChild<QPushButton*>("measureClear");
+        unit->setCurrentIndex(0);
+        panel->findChild<QComboBox*>("measureDecimals")->setCurrentIndex(3);
+        key(Qt::Key_5, Qt::ControlModifier);
+        auto click = [&](double x, double y, double z) {
+            point(x, y, z);
+            for (auto t : { QEvent::MouseButtonPress, QEvent::MouseButtonRelease }) {
+                QMouseEvent e(t, testViewPosition, testViewPosition, view->mapToGlobal(testViewPosition),
+                    Qt::LeftButton, t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                    Qt::NoModifier);
+                QCoreApplication::sendEvent(view, &e);
+            }
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+            log << name->text() << " " << value->text() << " " << hint->text() << "\n";
+            log.flush();
+        };
+        click(50, 8, 28);
+        check(value->text() == "256.000 mm²", "Exact face area on a translated occurrence");
+        click(88, 8, 8);
+        check(value->text() == "29.732 mm" && detail->text().contains("22.000 mm")
+                && detail->text().contains("-20.000 mm"),
+            "Minimum distance and signed XYZ offsets");
+        click(42.25, 8, 28);
+        check(value->text() == "16.000 mm", "Automatic edge snap");
+        click(50, .25, 28);
+        check(detail->text().contains("90.000°"), "Angle between edges");
+        clear->click();
+        click(42, -21.7, 6);
+        check(
+            value->text() == "12.000 mm" && detail->text().contains("6.000 mm"), "Hole diameter and radius");
+        click(72, -21.7, 6);
+        check(value->text() == "18.000 mm" && span->isVisible(), "Distance between hole rims");
+        span->setCurrentIndex(1);
+        check(value->text() == "30.000 mm", "Center spacing");
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        mw.grab().save("measure.png");
+        span->setCurrentIndex(2);
+        check(value->text() == "30.000 mm", "Hole axis spacing");
+        unit->setCurrentIndex(3);
+        check(value->text() == "1.181 in", "Unit conversion");
+        unit->setCurrentIndex(0);
+        mode->setCurrentIndex(2);
+        key(Qt::Key_Up);
+        const double wallY = -28. + (v->Camera()->Direction().Y() > 0 ? 6. : -6.);
+        click(42, wallY, 3);
+        check(value->text() == "12.000 mm" && detail->text().contains("75.398 mm"),
+            "Bore diameter and perimeter excluding its seam");
+        click(72, wallY, 3);
+        span->setCurrentIndex(span->count() - 1);
+        check(span->isVisible() && value->text() == "30.000 mm", "Spacing of parallel cylindrical axes");
+        key(Qt::Key_5, Qt::ControlModifier);
+        mode->setCurrentIndex(1);
+        click(48, 8, 28);
+        click(54, 8, 28);
+        check(name->text() == "Distance" && std::abs(value->text().section(' ', 0, 0).toDouble() - 6.) < .5,
+            "Point-to-point clicks on the same face");
+        key(Qt::Key_Escape);
+        check(panel->isVisible() && value->text().isEmpty(), "Esc clears measurement");
+        key(Qt::Key_Escape);
+        check(!panel->isVisible(), "Esc exits Measure");
+        auto ruler = w->findChild<ButtonFlat*>("measureShapes");
+        ruler->setChecked(true);
+        panel->findChild<QPushButton*>("measureClassic")->click();
+        check(!panel->isVisible() && w->findChild<QComboBox*>("combo_MeasureType")->isVisible(),
+            "Classic tools still available");
+        ruler->setChecked(false);
         log << "PASS\n";
         return 0;
     }

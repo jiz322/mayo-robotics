@@ -480,11 +480,23 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationVersion(QString::fromUtf8(Mayo::strVersion));
 #ifdef MAYO_ROBOTICS_VIEW_TESTS
     if (qEnvironmentVariableIsSet("MAYO_RUN_VIEW_TEST")) {
+        // Test scale factors are absolute, independent of the desktop running CTest.
+        if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
+#if QT_VERSION_MAJOR == 5
+            QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling, false);
+#endif
+            qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
+        }
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QDir::currentPath() + "/testsettings");
     }
 #endif
     QApplication app(argc, argv);
+    auto font = app.font();
+    if (font.pointSizeF() > 0 && font.pointSizeF() < 10.5) {
+        font.setPointSizeF(10.5);
+        app.setFont(font);
+    }
 
     // Run Mayo application GUI
     return Mayo::runApp(&app);

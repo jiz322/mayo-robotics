@@ -10,6 +10,8 @@
 #include <QToolButton>
 #include <QPushButton>
 #include <QDoubleSpinBox>
+#include <QSettings>
+#include <StdSelect_ViewerSelector3d.hxx>
 #include <QSlider>
 #include <QWheelEvent>
 #include <QFile>
@@ -283,6 +285,52 @@ static int checkRobot(MainWindow& mw)
         swipe(Qt::LeftButton, a, a, Qt::ControlModifier);
         check(!g->guiApplication()->selectionModel()->isSelected(ApplicationItem({ d, hit })),
             "Ctrl-click toggles");
+        auto sensitivity = w->findChild<QDoubleSpinBox*>("dragSensitivity");
+        auto speedSlider = w->findChild<QSlider*>("dragSensitivitySlider");
+        check(sensitivity && speedSlider && sensitivity->isVisible(), "Joint drag sensitivity control");
+        // Compare one mouse delta from the same pose. Later deltas follow a changing tangent.
+        auto sampleDrag = [&](int id, QPoint start, QPoint delta, Qt::MouseButton button,
+                              Qt::KeyboardModifiers mods = Qt::NoModifier) {
+            input(QEvent::MouseButtonPress, start, button);
+            input(QEvent::MouseMove, start + delta, button, mods);
+            input(QEvent::MouseButtonRelease, start + delta, button, mods);
+            const double q = r.joints[id].q;
+            reset->click();
+            pump();
+            return q;
+        };
+        sensitivity->setValue(100);
+        const QPoint delta(9, -5);
+        const double normal = sampleDrag(testId, a, delta, Qt::LeftButton);
+        check(std::abs(normal) > 1.e-6, "Reference joint drag");
+        speedSlider->setValue(50);
+        check(sensitivity->value() == 50 && QSettings().value("robot/dragSensitivity").toInt() == 50,
+            "Drag preference persists through pose resets");
+        check(std::abs(sampleDrag(testId, a, delta, Qt::LeftButton) - normal * .5) < 1.e-6,
+            "Half-speed left drag");
+        sensitivity->setValue(200);
+        check(speedSlider->value() == 200
+                && std::abs(sampleDrag(testId, a, delta, Qt::RightButton) - normal * 2) < 1.e-6,
+            "Double-speed right drag");
+        check(std::abs(sampleDrag(testId, a, delta, Qt::LeftButton, Qt::ShiftModifier) - normal * .2) < 1.e-6,
+            "Shift during a drag gives one-tenth speed");
+        QSettings().setValue("robot/dragSensitivity", 100);
+        QEvent activated(QEvent::WindowActivate);
+        QCoreApplication::sendEvent(vw, &activated);
+        check(sensitivity->value() == 100 && speedSlider->value() == 100,
+            "Refresh drag preference when switching windows");
+        if (indexer) {
+            const int linear = index("extend");
+            const auto tip = find(linear);
+            check(tip.x() >= 0, "Found prismatic link");
+            const QPoint extension(8, 3);
+            const double travel = sampleDrag(linear, tip, extension, Qt::LeftButton);
+            sensitivity->setValue(50);
+            check(travel > 0
+                    && std::abs(sampleDrag(linear, tip, extension, Qt::LeftButton) - travel * .5) < 1.e-6,
+                "Half-speed prismatic drag");
+            sensitivity->setValue(100);
+        }
         input(QEvent::MouseButtonPress, a, Qt::LeftButton);
         input(QEvent::MouseMove, a + QPoint(34, -8), Qt::LeftButton);
         QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -317,6 +365,10 @@ static int checkRobot(MainWindow& mw)
         };
         const gp_Pnt anchor(2. * a.x() / vw->width() - 1., 1. - 2. * a.y() / vw->height(), 0.);
         const auto worldAnchor = cam->UnProject(anchor);
+        auto jointPanel = w->findChild<QWidget*>("urdfPanel");
+        auto orbitSpeed = jointPanel->findChild<QDoubleSpinBox*>("orbitSensitivity");
+        check(orbitSpeed && orbitSpeed->isVisible(), "Orbit sensitivity in panel");
+        orbitSpeed->setValue(100);
         wheel(-1);
         const auto projected = cam->Project(worldAnchor);
         check(std::hypot(projected.X() - anchor.X(), projected.Y() - anchor.Y()) < 1.e-6,
@@ -331,6 +383,53 @@ static int checkRobot(MainWindow& mw)
         wheel(-1);
         rev->trigger();
         check(reversed && std::abs(cam->Scale() - sc) < 1.e-6, "Reverse wheel preference");
+        auto viewKey = [&](int key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+            QKeyEvent press(QEvent::KeyPress, key, mods);
+            QCoreApplication::sendEvent(vw, &press);
+            QKeyEvent release(QEvent::KeyRelease, key, mods);
+            QCoreApplication::sendEvent(vw, &release);
+            pump();
+        };
+        const auto bounds = g->graphicsBoundingBox(GuiDocument::OnlyVisibleGraphics);
+        const gp_Pnt modelCenter((bounds.CornerMin().XYZ() + bounds.CornerMax().XYZ()) * .5);
+        const auto pi = std::acos(-1.);
+        auto testOrbit = [&](int percent) {
+            orbitSpeed->setValue(percent);
+            const auto before = cam->Project(modelCenter);
+            const auto oldDir = cam->Direction();
+            swipe(Qt::MiddleButton, a, a + QPoint(64, 0));
+            const auto after = cam->Project(modelCenter);
+            auto error
+                = std::hypot((before.X() - after.X()) * vw->width(), (before.Y() - after.Y()) * vw->height())
+                / 2;
+            out << "orbit " << percent << "% drift " << error << " px\n";
+            check(error < 1.e-5, "Model pivot fixed in screen space");
+            check(std::abs(oldDir.Angle(cam->Direction()) - 64 * pi / vw->width() * percent / 100.) < 1.e-6,
+                "Orbit sensitivity scales camera rotation");
+            swipe(Qt::MiddleButton, a + QPoint(64, 0), a);
+        };
+        wheel(-4);
+        check(modelCenter.Distance(cam->Center()) > 1.e-5, "Off-center wheel zoom moves camera target");
+        testOrbit(50);
+        testOrbit(200);
+        wheel(4);
+        orbitSpeed->setValue(100);
+        check(std::abs(cam->Scale() - sc) < 1.e-6, "Orbit leaves zoom unchanged");
+        auto selector = g->graphicsScene()->mainSelector();
+        const QPoint pixel = a * vw->devicePixelRatioF();
+        selector->Pick(pixel.x(), pixel.y(), v);
+        check(selector->NbPicked() > 0, "Picked a custom orbit pivot");
+        const auto pin = selector->PickedPoint(1);
+        swipe(Qt::MiddleButton, a, a);
+        wheel(-2);
+        const auto screenPin = cam->Project(pin);
+        swipe(Qt::MiddleButton, a, a + QPoint(0, 56));
+        const auto movedPin = cam->Project(pin);
+        check(std::hypot(movedPin.X() - screenPin.X(), movedPin.Y() - screenPin.Y()) < 1.e-6,
+            "Custom pivot survives wheel zoom");
+        swipe(Qt::MiddleButton, a + QPoint(0, 56), a);
+        viewKey(Qt::Key_F);
+        testOrbit(100);
         auto center = cam->Center();
         auto direction = cam->Direction();
         swipe(Qt::MiddleButton, a, a + QPoint(34, 32), Qt::ControlModifier);
@@ -339,7 +438,6 @@ static int checkRobot(MainWindow& mw)
         swipe(Qt::MiddleButton, a, a + QPoint(12, -22), Qt::ShiftModifier);
         check(cam->Scale() < sc, "Shift-middle zoom");
         const auto up = cam->OrthogonalizedUp(), right = cam->SideRight();
-        const double pi = std::acos(-1.);
         swipe(Qt::MiddleButton, a, a + QPoint(0, 40));
         check(std::abs(direction.AngleWithRef(cam->Direction(), right) - 40 * pi / vw->height()) < 1.e-6,
             "Downward orbit reverses vertical rotation");
@@ -358,6 +456,35 @@ static int checkRobot(MainWindow& mw)
         input(QEvent::MouseButtonRelease, a, Qt::MiddleButton);
         pump();
         check(find(testId).x() >= 0, "Middle double-click fits");
+        const gp_Dir expectedDirs[] = { gp::DY(), gp::DY().Reversed(), gp::DX(), gp::DX().Reversed(),
+            gp::DZ().Reversed(), gp::DZ(), gp_Dir(-1, 1, -1) };
+        for (int i = 0; i < 7; ++i) {
+            viewKey(Qt::Key_1 + i, Qt::ControlModifier);
+            check(cam->Direction().IsEqual(expectedDirs[i], 1.e-6), "Standard view orientation");
+        }
+        const auto isoScale = cam->Scale();
+        viewKey(Qt::Key_Z, Qt::ShiftModifier);
+        check(cam->Scale() < isoScale, "Shift+Z zooms in");
+        viewKey(Qt::Key_Z);
+        check(std::abs(cam->Scale() - isoScale) < 1.e-6, "Z zooms out");
+        wheel(3);
+        viewKey(Qt::Key_F);
+        check(std::abs(cam->Scale() - isoScale) < 1.e-6, "F restores fit");
+        viewKey(Qt::Key_1, Qt::ControlModifier);
+        viewKey(Qt::Key_Right);
+        check(std::abs(gp::DY().Angle(cam->Direction()) - pi / 12) < 1.e-6, "Arrow rotates 15 degrees");
+        g->guiApplication()->selectionModel()->clear();
+        viewKey(Qt::Key_8, Qt::ControlModifier);
+        check(cam->Direction().IsEqual(gp::DY(), 1.e-6), "Normal to nearest world axis");
+        viewKey(Qt::Key_Up, Qt::ShiftModifier);
+        check(std::abs(gp::DY().Angle(cam->Direction()) - pi / 2) < 1.e-6, "Shift+arrow rotates 90 degrees");
+        viewKey(Qt::Key_7, Qt::ControlModifier);
+        auto orientations = vw->findChild<QMenu*>("standardViews");
+        check(orientations, "Orientation menu exists");
+        orientations->setAttribute(Qt::WA_DontShowOnScreen);
+        viewKey(Qt::Key_Space);
+        check(orientations->isVisible(), "Space opens orientation menu");
+        orientations->hide();
         auto toggle = w->findChild<QToolButton*>("toggleJoints");
         toggle->click();
         pump();

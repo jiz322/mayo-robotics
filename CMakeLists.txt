@@ -592,6 +592,7 @@ if(Mayo_BuildApp)
                 TIMEOUT 45 RUN_SERIAL TRUE)
         endfunction()
         add_robotics_view_test(visibility tests/inputs/cube.step 1)
+        add_robotics_view_test(measure_4k tests/inputs/cube.step 2.25)
         add_robotics_view_test(arm examples/inspection-arm.urdf 1)
         add_robotics_view_test(step_json examples/step-motion/indexer.step 1)
         # Exercise .stp + URDF without the higher-priority JSON file.
