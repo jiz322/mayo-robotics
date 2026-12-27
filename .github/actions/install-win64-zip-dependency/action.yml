@@ -1,0 +1,73 @@
+name: Install dependency
+description: Download, cache and extract a dependency archive
+
+inputs:
+  cache-key:
+    required: true
+    description: Cache key
+  archive:
+    required: true
+    description: Archive filename
+  url:
+    required: true
+    description: Archive download URL
+  sha256:
+    required: true
+    description: SHA256 checksum
+  extract-dir:
+    required: false
+    default: ${{ github.workspace }}
+    description: Extraction directory
+
+runs:
+  using: composite
+  steps:
+    # The inherited Windows workflow can pass an empty checksum because its
+    # version variables are only set in a later step. Reuse its pinned hashes.
+    - name: Resolve archive checksum
+      id: checksum
+      shell: pwsh
+      env:
+        ARCHIVE_NAME: ${{ inputs.archive }}
+        ARCHIVE_SHA256: ${{ inputs.sha256 }}
+      run: |
+        $hash = "$env:ARCHIVE_SHA256".Trim()
+        if (!$hash) {
+          if ($env:ARCHIVE_NAME -match '^OpenCASCADE-(\d+\.\d+\.\d+)-vc14-64\.zip$') {
+            $key = 'occ_' + $Matches[1]
+          } elseif ($env:ARCHIVE_NAME -match '^assimp-(\d+\.\d+\.\d+)\.zip$') {
+            $key = 'assimp_' + $Matches[1]
+          } else {
+            throw 'No checksum supplied for this archive'
+          }
+          $workflow = Get-Content -LiteralPath '.github/workflows/ci_windows.yml' -Raw
+          $hash = [regex]::Match($workflow, '"' + [regex]::Escape($key) + '=([a-f0-9]{64})"').Groups[1].Value
+        }
+        if ($hash -notmatch '^[a-f0-9]{64}$') { throw 'Missing or invalid dependency checksum' }
+        "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+    # Cache the extracted directory — skip download+extract entirely on hit
+    - name: Cache extracted content
+      id: cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ inputs.extract-dir }}
+        key: ${{ inputs.cache-key }}-${{ steps.checksum.outputs.sha256 }}
+
+    - name: Download archive
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: carlosperate/download-file-action@v2
+      with:
+        file-url: ${{ inputs.url }}
+        file-name: ${{ inputs.archive }}
+        sha256: ${{ steps.checksum.outputs.sha256 }}
+
+    - name: Extract archive
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force -Path "${{ inputs.extract-dir }}" | Out-Null
+        & 7z x "${{ inputs.archive }}" "-o${{ inputs.extract-dir }}" -y
+        if ($LASTEXITCODE -ne 0) { throw "Extraction of ${{ inputs.archive }} failed" }
+        Remove-Item "${{ inputs.archive }}" -Force
+        Write-Host "Installed: ${{ inputs.archive }} -> ${{ inputs.extract-dir }}"

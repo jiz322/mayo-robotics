@@ -34,7 +34,7 @@
 #include <QtCore/QTimer>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
-#include <QtWidgets/QShortcut>
+#include <QShortcut>
 
 #include <algorithm>
 #include <cassert>

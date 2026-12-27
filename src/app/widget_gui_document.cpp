@@ -27,7 +27,7 @@
 #include <QtGui/QGuiApplication>
 #include <QtWidgets/QBoxLayout>
 #include <QtWidgets/QMenu>
-#include <QtWidgets/QShortcut>
+#include <QShortcut>
 #include <QtWidgets/QProxyStyle>
 #include <QtWidgets/QWidgetAction>
 #include <Prs3d_PresentationShadow.hxx>
