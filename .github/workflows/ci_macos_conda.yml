@@ -1,6 +1,8 @@
 name: macOS-conda arm64
 
-on: [push]
+on:
+  push:
+    branches: [develop]
 
 jobs:
   build-macos-conda:
@@ -27,15 +29,11 @@ jobs:
 
     - name: Install OpenCascade
       shell: bash -el {0}
-      run: conda install conda-forge::occt
+      run: conda install conda-forge::occt=7.9.3
 
     - name: Install Assimp
       shell: bash -el {0}
       run: conda install conda-forge::assimp
-
-    - name: Get count of CPU cores
-      uses: SimenB/github-actions-cpu-cores@v1
-      id: cpu-cores
 
     - name: Build
       run: |
@@ -50,11 +48,8 @@ jobs:
           -DMayo_BuildTests=ON \
           -DMayo_BuildPluginAssimp=ON \
           -DCMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH
-        cmake --build . \
-          --config Release \
-          --parallel ${{steps.cpu-cores.outputs.count}}
+        cmake --build . --config Release --parallel $(sysctl -n hw.ncpu)
 
     - name: Execute Unit Tests
       working-directory: ${{github.workspace}}/build
-      run: |
-        ./test-mayo
+      run: ctest --test-dir . --output-on-failure

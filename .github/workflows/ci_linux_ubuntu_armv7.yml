@@ -1,6 +1,8 @@
 name: Linux Ubuntu armv7
 
-on: [push]
+on:
+  push:
+    branches: [develop]
 
 jobs:
   build-ubuntu:
@@ -70,10 +72,10 @@ jobs:
           cd build
 
           cmake .. -DMayo_BuildTests=ON -DMayo_BuildPluginAssimp=ON
-          cmake --build . --config Release --parallel `nproc`
+          cmake --build . --config Release --parallel $(nproc)
 
           # Execute Unit Tests
           #   Note: for some unknown reason unit tests are crashing for armv7(on very first test)
           ## Xvfb $DISPLAY -screen 0 1280x1024x24 &
           ## sleep 5s
-          ## ./test-mayo
+          ## ctest --test-dir . --output-on-failure
