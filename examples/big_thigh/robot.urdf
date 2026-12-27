@@ -1,0 +1,945 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="big_thigh_s33_rs00_v9g">
+  <link name="torso2hip">
+    <inertial>
+      <origin xyz="-0.014588275962 -4.468318903e-05 -0.023286161442" rpy="0 0 0" />
+      <mass value="2.1826985051" />
+      <inertia ixx="0.012535740394" ixy="2.8922520003e-05" ixz="0.00015528141213" iyy="0.0043029588394" iyz="-3.9447559127e-05" izz="0.01258740374" />
+    </inertial>
+    <visual>
+      <origin xyz="0.00860804 2.18106e-05 -0.0315" rpy="-1.5708 0 1.5708" />
+      <geometry>
+        <mesh filename="assets/battery.stl" />
+      </geometry>
+      <material name="battery_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.00860804 2.18106e-05 -0.0315" rpy="-1.5708 0 1.5708" />
+      <geometry>
+        <mesh filename="assets/battery.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.026392 0.0800218 -0.0315" rpy="1.5708 -1.5708 0" />
+      <geometry>
+        <mesh filename="assets/motor05_simplified.stl" />
+      </geometry>
+      <material name="motor05_simplified_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.026392 0.0800218 -0.0315" rpy="1.5708 -1.5708 0" />
+      <geometry>
+        <mesh filename="assets/motor05_simplified.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.026392 -0.0799782 -0.0315" rpy="1.5708 -1.5708 0" />
+      <geometry>
+        <mesh filename="assets/motor05_simplified.stl" />
+      </geometry>
+      <material name="motor05_simplified_2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.026392 -0.0799782 -0.0315" rpy="1.5708 -1.5708 0" />
+      <geometry>
+        <mesh filename="assets/motor05_simplified.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0.00860804 2.18106e-05 -0.0315" rpy="1.5708 0 1.5708" />
+      <geometry>
+        <mesh filename="assets/battery.stl" />
+      </geometry>
+      <material name="battery_2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.00860804 2.18106e-05 -0.0315" rpy="1.5708 0 1.5708" />
+      <geometry>
+        <mesh filename="assets/battery.stl" />
+      </geometry>
+    </collision>
+    <visual name="rs00_brace">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/rs00_brace.stl" />
+      </geometry>
+      <material name="rs00_brace">
+        <color rgba=".3 .4 .5 1" />
+      </material>
+    </visual>
+    <collision name="rs00_brace">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/rs00_brace.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_torso2hip_v8">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_torso2hip_v8.stl" />
+      </geometry>
+      <material name="v9g_torso2hip_v8">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="v9g_torso2hip_v8_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_torso2hip_v8_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_torso_top_board_v9G">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_torso_top_board_v9G.stl" />
+      </geometry>
+      <material name="v9g_torso_top_board_v9G">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="v9g_torso_top_board_v9G_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_torso_top_board_v9G_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_end_frame_v9F_L">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_end_frame_v9F_L.stl" />
+      </geometry>
+      <material name="v9g_end_frame_v9F_L">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="v9g_end_frame_v9F_L_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_end_frame_v9F_L_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_rim_TPU_v9F_L">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_rim_TPU_v9F_L.stl" />
+      </geometry>
+      <material name="v9g_rim_TPU_v9F_L">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <collision name="v9g_rim_TPU_v9F_L_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_rim_TPU_v9F_L_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_end_frame_v9F_R">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_end_frame_v9F_R.stl" />
+      </geometry>
+      <material name="v9g_end_frame_v9F_R">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="v9g_end_frame_v9F_R_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_end_frame_v9F_R_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_rim_TPU_v9F_R">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_rim_TPU_v9F_R.stl" />
+      </geometry>
+      <material name="v9g_rim_TPU_v9F_R">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <collision name="v9g_rim_TPU_v9F_R_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_rim_TPU_v9F_R_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_cable_screen_v9F">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_cable_screen_v9F.stl" />
+      </geometry>
+      <material name="v9g_cable_screen_v9F">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="v9g_cable_screen_v9F_hull">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_cable_screen_v9F_hull.stl" />
+      </geometry>
+    </collision>
+    <visual name="v9g_friction_sheet_cut_ONLY">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_friction_sheet_cut_ONLY.stl" />
+      </geometry>
+      <material name="v9g_friction_sheet_cut_ONLY">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <visual name="v9g_Snap_dock_A">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_Snap_dock_A.stl" />
+      </geometry>
+      <material name="v9g_Snap_dock_A">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <visual name="v9g_Snap_dock_B">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_Snap_dock_B.stl" />
+      </geometry>
+      <material name="v9g_Snap_dock_B">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <visual name="v9g_SPI_clip_TPU">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_SPI_clip_TPU.stl" />
+      </geometry>
+      <material name="v9g_SPI_clip_TPU">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <visual name="v9g_Nano_open_tray">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_Nano_open_tray.stl" />
+      </geometry>
+      <material name="v9g_Nano_open_tray">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <visual name="v9g_T_arm_snap_1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_T_arm_snap_1.stl" />
+      </geometry>
+      <material name="v9g_T_arm_snap_1">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <visual name="v9g_T_arm_snap_2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/v9g_T_arm_snap_2.stl" />
+      </geometry>
+      <material name="v9g_T_arm_snap_2">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+  </link>
+  <link name="imu">
+    <origin xyz="0 0 0" rpy="0 -0 0" />
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="1e-9" />
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
+    </inertial>
+  </link>
+  <joint name="imu_frame" type="fixed">
+    <origin xyz="-0 0.04252 -0" rpy="-0 0 0" />
+    <parent link="torso2hip" />
+    <child link="imu" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="chasis_motor2motor">
+    <inertial>
+      <origin xyz="3.0146832363e-05 2.8607541207e-07 -0.057683183823" rpy="0 0 0" />
+      <mass value="1.0391074341" />
+      <inertia ixx="0.0013409336637" ixy="2.8320510663e-07" ixz="-1.2518499835e-08" iyy="0.0013057111633" iyz="-1.8388377544e-12" izz="0.0012971081072" />
+    </inertial>
+    <visual name="drum1_flange">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum1_flange.stl" />
+      </geometry>
+      <material name="drum1_flange">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="drum1_flange">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum1_flange.stl" />
+      </geometry>
+    </collision>
+    <visual name="tpu_1_1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_1.stl" />
+      </geometry>
+      <material name="tpu_1_1">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <collision name="tpu_1_1_arc0">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_1_arc0.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_1_1_arc1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_1_arc1.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_1_1_arc2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_1_arc2.stl" />
+      </geometry>
+    </collision>
+    <visual name="tpu_1_2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_2.stl" />
+      </geometry>
+      <material name="tpu_1_2">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <collision name="tpu_1_2_arc0">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_2_arc0.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_1_2_arc1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_2_arc1.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_1_2_arc2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_1_2_arc2.stl" />
+      </geometry>
+    </collision>
+    <visual name="drum1_core">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum1_core.stl" />
+      </geometry>
+      <material name="drum1_core">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="drum1_core">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum1_core.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="thigh_outer">
+    <inertial>
+      <origin xyz="-0.018317118034 -0.10952753561 0.070980226578" rpy="0 0 0" />
+      <mass value="0.556" />
+      <inertia ixx="0.0039354732059" ixy="-0.00063984881163" ixz="8.8606213403e-05" iyy="0.0017726871645" iyz="-1.9396614092e-05" izz="0.0031011596296" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.0556311 -0.17931 0.135" rpy="-3.14159 0 0.662781" />
+      <geometry>
+        <mesh filename="assets/knee_steel.stl" />
+      </geometry>
+      <material name="knee_steel_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0556311 -0.17931 0.135" rpy="-3.14159 0 0.662781" />
+      <geometry>
+        <mesh filename="assets/knee_steel.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0 0 0.1074" rpy="-0 0 -1.41594" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner.stl" />
+      </geometry>
+      <material name="v2_thighlid_passive_inner_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0 0 0.1074" rpy="-0 0 -1.41594" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.0556311 -0.17931 0.0602" rpy="-3.14159 -0 2.23358" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00.stl" />
+      </geometry>
+      <material name="stand_steel_00_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0556311 -0.17931 0.0602" rpy="-3.14159 -0 2.23358" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.0574387 -0.175742 0.1184" rpy="0 0 0.154856" />
+      <geometry>
+        <mesh filename="assets/thigh_inner.stl" />
+      </geometry>
+      <material name="thigh_inner_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0574387 -0.175742 0.1184" rpy="0 0 0.154856" />
+      <geometry>
+        <mesh filename="assets/thigh_inner.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0 0 0.1114" rpy="-0 -0 -2.98674" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_outer.stl" />
+      </geometry>
+      <material name="v2_thighlid_passive_outer_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0 0 0.1114" rpy="-0 -0 -2.98674" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_outer.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.0556311 -0.17931 0.1069" rpy="0 -0 1.72565" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00.stl" />
+      </geometry>
+      <material name="stand_steel_00_2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0556311 -0.17931 0.1069" rpy="0 -0 1.72565" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 -0" rpy="0 0 0.662781" />
+      <geometry>
+        <mesh filename="assets/thigh_outer.stl" />
+      </geometry>
+      <material name="thigh_outer_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0" rpy="0 0 0.662781" />
+      <geometry>
+        <mesh filename="assets/thigh_outer.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0 0 0.0809" rpy="0 0 0.154856" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley22.stl" />
+      </geometry>
+      <material name="simplified_pulley22_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0 0 0.0809" rpy="0 0 0.154856" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley22.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0 0 0.1134" rpy="-0 -0 -2.98674" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner2.stl" />
+      </geometry>
+      <material name="v2_thighlid_passive_inner2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0 0 0.1134" rpy="-0 -0 -2.98674" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner2.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="shin_inner">
+    <inertial>
+      <origin xyz="-0.077156405007 0.011213479327 -0.022241876042" rpy="0 0 0" />
+      <mass value="0.3554" />
+      <inertia ixx="0.00026570950671" ixy="0.00030485618757" ixz="-3.8822238452e-05" iyy="0.002287460432" iyz="6.0987878637e-06" izz="0.0022714400613" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.138448 0.0216628 -0.02835" rpy="1.5708 0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/nail.stl" />
+      </geometry>
+      <material name="nail_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.138448 0.0216628 -0.02835" rpy="1.5708 0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/nail.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 0" rpy="0 -0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/shin_outer.stl" />
+      </geometry>
+      <material name="shin_outer_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 0" rpy="0 -0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/shin_outer.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 -0.01" rpy="-3.14159 -0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley30.stl" />
+      </geometry>
+      <material name="simplified_pulley30_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 -0.01" rpy="-3.14159 -0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley30.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.175439 0.0375584 -0.04835" rpy="0 -0 -0.154856" />
+      <geometry>
+        <mesh filename="assets/part_3.stl" />
+      </geometry>
+      <material name="part_3_material">
+        <color rgba="0.231373 0.380392 0.705882 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.175439 0.0375584 -0.04835" rpy="0 -0 -0.154856" />
+      <geometry>
+        <mesh filename="assets/part_3.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 -0.0567" rpy="0 0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/shin_inner.stl" />
+      </geometry>
+      <material name="shin_inner_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 -0.0567" rpy="0 0 -1.72565" />
+      <geometry>
+        <mesh filename="assets/shin_inner.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="knee1" type="revolute">
+    <origin xyz="-0.0556311 -0.17931 0.1069" rpy="0 -0 1.72565" />
+    <parent link="thigh_outer" />
+    <child link="shin_inner" />
+    <axis xyz="0 0 1" />
+    <limit effort="23.2" velocity="22.1" lower="-3.70" upper="1.40" />
+    <joint_properties friction="0.1" />
+  </joint>
+  <joint name="hip_pitch1" type="revolute">
+    <origin xyz="0 0.0415 -0.0586" rpy="1.5708 1.5708 0" />
+    <parent link="chasis_motor2motor" />
+    <child link="thigh_outer" />
+    <axis xyz="0 0 1" />
+    <limit effort="17" velocity="28.8" lower="-0.80" upper="2.20" />
+    <joint_properties friction="0.08" />
+  </joint>
+  <joint name="hip_roll1" type="revolute">
+    <origin xyz="-0.077792 0.0800218 -0.0315" rpy="-3.14159 -1.5708 0" />
+    <parent link="torso2hip" />
+    <child link="chasis_motor2motor" />
+    <axis xyz="0 0 1" />
+    <limit effort="14" velocity="27.2" lower="-0.65" upper="0.79" />
+    <joint_properties friction="0.06" />
+  </joint>
+  <link name="chasis_rotate_00___fillet1">
+    <inertial>
+      <origin xyz="3.0146712731e-05 -6.5079362754e-07 -0.057683195646" rpy="0 0 0" />
+      <mass value="1.0391074341" />
+      <inertia ixx="0.0013409329089" ixy="2.781776277e-07" ixz="-1.2518046143e-08" iyy="0.0013057097366" iyz="5.9893290491e-09" izz="0.0012971077771" />
+    </inertial>
+    <visual name="drum2_flange">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum2_flange.stl" />
+      </geometry>
+      <material name="drum2_flange">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="drum2_flange">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum2_flange.stl" />
+      </geometry>
+    </collision>
+    <visual name="tpu_2_1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_1.stl" />
+      </geometry>
+      <material name="tpu_2_1">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <collision name="tpu_2_1_arc0">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_1_arc0.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_2_1_arc1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_1_arc1.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_2_1_arc2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_1_arc2.stl" />
+      </geometry>
+    </collision>
+    <visual name="tpu_2_2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_2.stl" />
+      </geometry>
+      <material name="tpu_2_2">
+        <color rgba="1 .56 .05 1" />
+      </material>
+    </visual>
+    <collision name="tpu_2_2_arc0">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_2_arc0.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_2_2_arc1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_2_arc1.stl" />
+      </geometry>
+    </collision>
+    <collision name="tpu_2_2_arc2">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/tpu_2_2_arc2.stl" />
+      </geometry>
+    </collision>
+    <visual name="drum2_core">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum2_core.stl" />
+      </geometry>
+      <material name="drum2_core">
+        <color rgba=".12 .34 .52 1" />
+      </material>
+    </visual>
+    <collision name="drum2_core">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/drum2_core.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="stand_steel_00___fillet1">
+    <inertial>
+      <origin xyz="-0.0818331 0.0750677 0.0709801" rpy="0 0 0" />
+      <mass value="0.556" />
+      <inertia ixx="0.00249591" ixy="0.00120438" ixz="5.79112e-05" iyy="0.00321225" iyz="6.98135e-05" izz="0.00310116" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.154185 0.107117 0.0602" rpy="0 0 -1.5708" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00___fillet1.stl" />
+      </geometry>
+      <material name="stand_steel_00___fillet1_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.154185 0.107117 0.0602" rpy="0 0 -1.5708" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00___fillet1.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.154185 0.107117 0.135" rpy="0 -0 -0" />
+      <geometry>
+        <mesh filename="assets/knee_steel___boss_extrude1.stl" />
+      </geometry>
+      <material name="knee_steel___boss_extrude1_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.154185 0.107117 0.135" rpy="0 -0 -0" />
+      <geometry>
+        <mesh filename="assets/knee_steel___boss_extrude1.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.154185 0.107117 0.1069" rpy="3.14159 0 -1.06287" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00___fillet1.stl" />
+      </geometry>
+      <material name="stand_steel_00___fillet1_2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.154185 0.107117 0.1069" rpy="3.14159 0 -1.06287" />
+      <geometry>
+        <mesh filename="assets/stand_steel_00___fillet1.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 0.1134" rpy="-3.14159 0 -2.63367" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner2___boss_extrude2.stl" />
+      </geometry>
+      <material name="v2_thighlid_passive_inner2___boss_extrude2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 0.1134" rpy="-3.14159 0 -2.63367" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner2___boss_extrude2.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0 0 -0" rpy="3.14159 0 0" />
+      <geometry>
+        <mesh filename="assets/thigh_outer___cut_extrude4.stl" />
+      </geometry>
+      <material name="thigh_outer___cut_extrude4_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0 0 -0" rpy="3.14159 0 0" />
+      <geometry>
+        <mesh filename="assets/thigh_outer___cut_extrude4.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 0.1074" rpy="3.14159 -0 0.507926" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley22.stl" />
+      </geometry>
+      <material name="simplified_pulley22_2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 0.1074" rpy="3.14159 -0 0.507926" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley22.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 0.1074" rpy="3.14159 0 2.07872" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner___m4_clearance_hole1.stl" />
+      </geometry>
+      <material name="v2_thighlid_passive_inner___m4_clearance_hole1_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 0.1074" rpy="3.14159 0 2.07872" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_inner___m4_clearance_hole1.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.153414 0.103192 0.1184" rpy="-3.14159 0 0.507926" />
+      <geometry>
+        <mesh filename="assets/thigh_inner___fillet4.stl" />
+      </geometry>
+      <material name="thigh_inner___fillet4_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.153414 0.103192 0.1184" rpy="-3.14159 0 0.507926" />
+      <geometry>
+        <mesh filename="assets/thigh_inner___fillet4.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 0.1114" rpy="3.14159 0 2.07872" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_outer___boss_extrude3.stl" />
+      </geometry>
+      <material name="v2_thighlid_passive_outer___boss_extrude3_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 0.1114" rpy="3.14159 0 2.07872" />
+      <geometry>
+        <mesh filename="assets/v2_thighlid_passive_outer___boss_extrude3.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="nail___fillet1">
+    <inertial>
+      <origin xyz="0.000819906 0.0779621 0.0244578" rpy="0 0 0" />
+      <mass value="0.3554" />
+      <inertia ixx="0.00233228" ixy="-1.77342e-05" ixz="-3.8048e-08" iyy="0.00022089" iyz="3.92999e-05" izz="0.00227144" />
+    </inertial>
+    <visual>
+      <origin xyz="-0 0 0.01" rpy="-0 -0 0" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley30.stl" />
+      </geometry>
+      <material name="simplified_pulley30_2_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0 0 0.01" rpy="-0 -0 0" />
+      <geometry>
+        <mesh filename="assets/simplified_pulley30.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 -0 -0.01" rpy="3.14159 -0 -0" />
+      <geometry>
+        <mesh filename="assets/shin_inner___fillet12.stl" />
+      </geometry>
+      <material name="shin_inner___fillet12_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0 -0.01" rpy="3.14159 -0 -0" />
+      <geometry>
+        <mesh filename="assets/shin_inner___fillet12.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0.0467" rpy="3.14159 -0 0" />
+      <geometry>
+        <mesh filename="assets/shin_outer___fillet13.stl" />
+      </geometry>
+      <material name="shin_outer___fillet13_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.0467" rpy="3.14159 -0 0" />
+      <geometry>
+        <mesh filename="assets/shin_outer___fillet13.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-0.0100495 0.179191 0.03835" rpy="-3.14159 -0 -1.5708" />
+      <geometry>
+        <mesh filename="assets/part_3.stl" />
+      </geometry>
+      <material name="part_3_2_material">
+        <color rgba="0.231373 0.380392 0.705882 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0100495 0.179191 0.03835" rpy="-3.14159 -0 -1.5708" />
+      <geometry>
+        <mesh filename="assets/part_3.stl" />
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="-4.95155e-05 0.140191 0.01835" rpy="1.5708 -1.5708 0" />
+      <geometry>
+        <mesh filename="assets/nail___fillet1.stl" />
+      </geometry>
+      <material name="nail___fillet1_material">
+        <color rgba="0.796078 0.823529 0.937255 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-4.95155e-05 0.140191 0.01835" rpy="1.5708 -1.5708 0" />
+      <geometry>
+        <mesh filename="assets/nail___fillet1.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="knee2" type="revolute">
+    <origin xyz="-0.154185 0.107117 0.0602" rpy="0 0 0.662781" />
+    <parent link="stand_steel_00___fillet1" />
+    <child link="nail___fillet1" />
+    <axis xyz="0 0 1" />
+    <limit effort="23.2" velocity="22.1" lower="-1.40" upper="3.70" />
+    <joint_properties friction="0.1" />
+  </joint>
+  <joint name="hip_pitch2" type="revolute">
+    <origin xyz="0 -0.0415 -0.0586" rpy="-1.5708 0.908015 0" />
+    <parent link="chasis_rotate_00___fillet1" />
+    <child link="stand_steel_00___fillet1" />
+    <axis xyz="0 0 1" />
+    <limit effort="17" velocity="28.8" lower="-2.20" upper="0.80" />
+    <joint_properties friction="0.08" />
+  </joint>
+  <joint name="hip_roll2" type="revolute">
+    <origin xyz="-0.077792 -0.0799782 -0.0315" rpy="3.14159 -1.5708 0" />
+    <parent link="torso2hip" />
+    <child link="chasis_rotate_00___fillet1" />
+    <axis xyz="0 0 1" />
+    <limit effort="14" velocity="27.2" lower="-0.79" upper="0.65" />
+    <joint_properties friction="0.06" />
+  </joint>
+</robot>
