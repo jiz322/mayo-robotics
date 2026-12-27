@@ -30,6 +30,7 @@
 #include <QtWidgets/QShortcut>
 #include <QtWidgets/QProxyStyle>
 #include <QtWidgets/QWidgetAction>
+#include <Prs3d_PresentationShadow.hxx>
 #include <Standard_Version.hxx>
 
 namespace Mayo {
@@ -126,6 +127,15 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     m_widgetBtns = this->createWidgetPanelContainer(widgetBtnsContents);
 
     auto gfxScene = m_guiDoc->graphicsScene();
+    m_visibilityTimer.setSingleShot(true);
+    m_visibilityTimer.setTimerType(Qt::PreciseTimer);
+    QObject::connect(&m_visibilityTimer, &QTimer::timeout, this, [this] {
+        this->clearVisibilityFlash();
+        m_qtOccView->redraw();
+    });
+    m_guiDoc->signalNodesVisibilityChanged.connectSlot([this](const auto&) {
+        this->clearVisibilityFlash();
+    });
     m_qtOccView->widget()->installEventFilter(this);
     gfxScene->signalRedrawRequested.connectSlot([=](const OccHandle<V3d_View>& view) {
         if (view == m_qtOccView->v3dView())
@@ -144,7 +154,15 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     m_controller->signalDynamicActionStarted.connectSlot([=]{ m_guiDoc->stopViewCameraAnimation(); });
     m_controller->signalViewScaled.connectSlot([=]{ m_guiDoc->stopViewCameraAnimation(); });
     m_controller->signalMouseButtonClicked.connectSlot([=](Aspect_VKeyMouse btn) {
-        if (btn == Aspect_VKeyMouse_LeftButton && !m_guiDoc->processAction(gfxScene->currentHighlightedOwner())) {
+        if (btn != Aspect_VKeyMouse_LeftButton)
+            return;
+        // A visibility flash clears hover. A click without moving still needs a fresh pick.
+        if (!gfxScene->currentHighlightedOwner()) {
+            const QWidget* view = m_qtOccView->widget();
+            const QPoint pos = view->mapFromGlobal(QCursor::pos()) * view->devicePixelRatioF();
+            gfxScene->highlightAt(pos.x(), pos.y(), m_guiDoc->v3dView());
+        }
+        if (!m_guiDoc->processAction(gfxScene->currentHighlightedOwner())) {
             gfxScene->select();
             m_qtOccView->redraw();
         }
@@ -427,6 +445,48 @@ std::vector<TreeNodeId> WidgetGuiDocument::selectedNodes() const
     return ids;
 }
 
+void WidgetGuiDocument::clearVisibilityFlash()
+{
+    m_visibilityTimer.stop();
+    for (const auto& shadow : m_visibilityFlash)
+        shadow->Erase();
+    m_visibilityFlash.clear();
+}
+
+void WidgetGuiDocument::flashVisibilityChange(TreeNodeId id, bool show)
+{
+    // Share the rendered geometry, without adding another pickable object or
+    // changing the selection. A rapid second Tab can pick the next layer now.
+    auto scene = m_guiDoc->graphicsScene();
+    const auto& style = scene->drawerHighlight(Prs3d_TypeOfHighlight_Selected);
+    if (show)
+        m_guiDoc->setNodeVisible(id, true);
+
+    std::vector<OccHandle<Graphic3d_Structure>> flashes;
+    m_guiDoc->foreachGraphicsObject(id, [&](const GraphicsObjectPtr& object) {
+        if (auto context = GraphicsUtils::AisObject_contextPtr(object))
+            context->ClearDetected(false);
+        const auto prs = object->Presentation();
+        if (!prs)
+            return;
+        auto shadow = makeOccHandle<Prs3d_PresentationShadow>(scene->v3dViewer()->StructureManager(), prs);
+        shadow->SetTransformation(prs->Transformation());
+        shadow->SetClipPlanes(prs->ClipPlanes());
+        shadow->SetZLayer(Graphic3d_ZLayerId_Top);
+        shadow->SetInfiniteState(true);
+        shadow->Highlight(style, false);
+        flashes.push_back(shadow);
+    });
+    if (!show)
+        m_guiDoc->setNodeVisible(id, false);
+
+    m_visibilityFlash = std::move(flashes);
+    for (const auto& shadow : m_visibilityFlash)
+        shadow->Display();
+    if (!m_visibilityFlash.empty())
+        m_visibilityTimer.start(200);
+}
+
 void WidgetGuiDocument::showAllItems()
 {
     for (TreeNodeId id : m_guiDoc->document()->allEntityNodeIds())
@@ -485,17 +545,20 @@ bool WidgetGuiDocument::eventFilter(QObject* watched, QEvent* event)
 
     const int x = int(pos.x() * view->devicePixelRatioF());
     const int y = int(pos.y() * view->devicePixelRatioF());
+    this->clearVisibilityFlash();
     if (showAll)
         this->showAllItems();
     else if (isolate)
         this->isolateSelection();
     else {
         const TreeNodeId id = m_guiDoc->visibilityNodeAt(x, y, unhide);
-        if (id != 0)
-            m_guiDoc->setNodeVisible(id, unhide);
+        if (id != 0) {
+            this->flashVisibilityChange(id, unhide);
+            m_qtOccView->redraw();
+            return true;
+        }
     }
 
-    // Re-pick immediately: consecutive Tab presses work without a mouse move.
     m_guiDoc->graphicsScene()->highlightAt(x, y, m_guiDoc->v3dView());
     m_qtOccView->redraw();
     return true;

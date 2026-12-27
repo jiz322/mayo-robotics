@@ -3,6 +3,8 @@
 #include "widget_main_control.h"
 #include "../base/application.h"
 #include <QKeyEvent>
+#include <QEventLoop>
+#include <QTimer>
 #include <QMouseEvent>
 #include <QWindow>
 #include <QTreeWidget>
@@ -12,6 +14,7 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
+#include <BRepMesh_IncrementalMesh.hxx>
 #include <QComboBox>
 #include <QLabel>
 #include <QPushButton>
@@ -40,7 +43,9 @@ static int visibilityTest(MainWindow& mw)
         check(!v->Window().IsNull() && view->isVisible(), "Initialized 3D window");
         auto shapes = d->xcaf().shapeTool();
         auto assembly = shapes->NewShape();
-        auto part = shapes->AddShape(BRepPrimAPI_MakeBox(16., 16., 8.).Shape(), false);
+        const auto box = BRepPrimAPI_MakeBox(16., 16., 8.).Shape();
+        BRepMesh_IncrementalMesh mesh(box, 0.1);
+        auto part = shapes->AddShape(box, false);
         for (gp_Vec offset : { gp_Vec(42., 0., 0.), gp_Vec(42., 0., 20.), gp_Vec(80., 0., 0.) }) {
             gp_Trsf location;
             location.SetTranslation(offset);
@@ -106,6 +111,41 @@ static int visibilityTest(MainWindow& mw)
         const auto other = point(88, 8, 4);
         const auto first = point(50, 8, 24);
         check(other && first && other != first, "Resolved independent assembly instances");
+        // Compare the rendered feedback with a real selection on this theme.
+        auto sample = [&](const char* name) {
+            const auto frame = view->grab().toImage();
+            const auto px = testViewPosition * frame.devicePixelRatio();
+            auto color = frame.pixelColor(px);
+            log << name << " " << color.name() << "\n";
+            frame.save(name);
+            return color;
+        };
+        auto settle = [] {
+            QEventLoop loop;
+            QTimer::singleShot(280, &loop, &QEventLoop::quit);
+            loop.exec(QEventLoop::ExcludeUserInputEvents);
+        };
+        settle();
+        const auto normalColor = sample("normal.png");
+        sel->add(ApplicationItem({ d, first }));
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        const auto selectionColor = sample("selected.png");
+        sel->clear();
+        check(normalColor != selectionColor, "Selected part changes color");
+        sel->add(ApplicationItem({ d, other }));
+        key(Qt::Key_Tab);
+        check(sample("hiding.png") == selectionColor, "Tab flashes the selection color on the correct instance");
+        check(!on(first) && point(50, 8, 4) != first, "Flash does not block picking through the part");
+        settle();
+        check(sample("hidden.png") != selectionColor, "Tab flash expires");
+        key(Qt::Key_Backtab, Qt::ShiftModifier);
+        check(on(first) && sample("restoring.png") == selectionColor, "Shift+Tab flashes restored geometry");
+        settle();
+        check(sample("restored.png") == normalColor, "Restored part returns to its original color");
+        check(sel->isSelected(ApplicationItem({ d, other })) && !sel->isSelected(ApplicationItem({ d, first }))
+                  && g->graphicsScene()->selectedCount() == 1,
+              "Tab feedback preserves the selection");
+        sel->clear();
         key(Qt::Key_I);
         check(count() == 4, "Empty selection cannot hide the assembly");
         key(Qt::Key_Tab, Qt::NoModifier, true);
@@ -236,7 +276,9 @@ static int visibilityTest(MainWindow& mw)
             auto tool = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, -28, -1), gp::DZ()), 6., 8.).Shape();
             plate = BRepAlgoAPI_Cut(plate, tool).Shape();
         }
-        d->addEntityTreeNode(shapes->AddShape(plate, false));
+        BRepMesh_IncrementalMesh plateMesh(plate, .03);
+        const auto plateLabel = shapes->AddShape(plate, false);
+        d->addEntityTreeNode(plateLabel);
         QApplication::setActiveWindow(&mw);
         view->setFocus();
         key(Qt::Key_M);
@@ -283,8 +325,22 @@ static int visibilityTest(MainWindow& mw)
         check(value->text() == "18.000 mm" && span->isVisible(), "Distance between hole rims");
         span->setCurrentIndex(1);
         check(value->text() == "30.000 mm", "Center spacing");
+        // Inspect the dimension from another angle with just the plate visible.
+        auto showOtherSolids = [&](bool show) {
+            for (auto id : d->allEntityNodeIds()) {
+                if (d->modelTree().nodeData(id) != plateLabel)
+                    g->setNodeVisible(id, show);
+            }
+        };
+        showOtherSolids(false);
+        key(Qt::Key_7, Qt::ControlModifier);
+        key(Qt::Key_F);
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         mw.grab().save("measure.png");
+        check(value->text() == "30.000 mm", "Center dimension survives changing orientation and fit");
+        showOtherSolids(true);
+        key(Qt::Key_5, Qt::ControlModifier);
+        key(Qt::Key_F);
         span->setCurrentIndex(2);
         check(value->text() == "30.000 mm", "Hole axis spacing");
         unit->setCurrentIndex(3);

@@ -9,11 +9,13 @@
 #include "theme.h"
 #include "widget_occ_view_controller.h"
 
+#include <QtCore/QTimer>
 #include <QtWidgets/QWidget>
 #include <V3d_TypeOfOrientation.hxx>
 #include <vector>
 
 class QMenu;
+class Graphic3d_Structure;
 
 namespace Mayo {
 
@@ -58,6 +60,8 @@ private:
 
     void createMenuViewProjections(QWidget* container);
     void createMenuItemVisibility(QWidget* container);
+    void flashVisibilityChange(TreeNodeId id, bool show);
+    void clearVisibilityFlash();
     void showAllItems();
     void isolateSelection();
     std::vector<TreeNodeId> selectedNodes() const;
@@ -79,6 +83,8 @@ private:
     WidgetGrid* m_widgetGrid = nullptr;
     WidgetMeasure* m_widgetMeasure = nullptr;
     QuickMeasure* m_quickMeasure = nullptr;
+    QTimer m_visibilityTimer;
+    std::vector<OccHandle<Graphic3d_Structure>> m_visibilityFlash;
     QRect m_rectControls;
 
     ButtonFlat* m_btnFitAll = nullptr;
