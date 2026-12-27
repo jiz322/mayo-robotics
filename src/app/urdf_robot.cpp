@@ -97,7 +97,7 @@ QColor color(const Element& mat)
     QStringList parts = mat.child("color").attr("rgba").simplified().split(' ');
     if (parts.size() < 3)
         return {};
-    auto channel = [&](int k) {  return std::clamp(number(parts[k]),  0.,  1.); };
+    auto channel = [&](int k) { return std::clamp(number(parts[k]), 0., 1.); };
     return QColor::fromRgbF(channel(0), channel(1), channel(2), parts.size() > 3 ? channel(3) : 1.);
 }
 QString resolve(QString path, QDir dir)
@@ -105,7 +105,7 @@ QString resolve(QString path, QDir dir)
     path = QDir::fromNativeSeparators(path.trimmed());
     if (path.startsWith("file://"))
         path = QUrl(path).toLocalFile();
-    auto valid = [](const QString& s) {  return !s.startsWith("//") && QFileInfo(s).isFile(); };
+    auto valid = [](const QString& s) { return !s.startsWith("//") && QFileInfo(s).isFile(); };
     if (!path.startsWith("package://")) {
         if (path.contains("://") || path.startsWith("//"))
             return {};
@@ -277,136 +277,168 @@ int UrdfRobot::driver(int link) const
     return -1;
 }
 
+namespace {
+Element readRobotXml(const QString& path)
+{
+    QFile input(path);
+    if (!input.open(QIODevice::ReadOnly))
+        fail(input.errorString());
+    QXmlStreamReader xml(&input);
+    while (!xml.atEnd() && !xml.isStartElement()) {
+        if (xml.readNext() == QXmlStreamReader::DTD)
+            fail("DTD is not supported");
+    }
+    if (xml.name().toString() != "robot")
+        fail("Expected a URDF robot element");
+    auto root = parse(xml);
+    while (!xml.atEnd())
+        xml.readNext();
+    if (xml.hasError())
+        fail(xml.errorString());
+    return root;
+}
+std::shared_ptr<UrdfRobot> parseKinematics(const Element& root, const QString& path)
+{
+    auto model = std::make_shared<UrdfRobot>();
+    auto& r = *model;
+    r.name = root.attr("name", QFileInfo(path).completeBaseName());
+    QHash<QString, int> linkIds, jointIds;
+    for (const auto& e : root.children) {
+        if (e.tag != "link")
+            continue;
+        auto name = e.attr("name");
+        if (name.isEmpty() || linkIds.contains(name))
+            fail("Invalid or duplicate link: " + name);
+        linkIds[name] = int(r.links.size());
+        r.links.push_back({ name });
+        r.links.back().expectsGeometry = e.has("visual") || e.has("collision");
+    }
+    if (r.links.empty())
+        fail("No links. Expand Xacro first.");
+    for (const auto& e : root.children) {
+        if (e.tag != "joint")
+            continue;
+        UrdfRobot::Joint j;
+        j.name = e.attr("name");
+        j.type = e.attr("type");
+        if (j.name.isEmpty() || jointIds.contains(j.name))
+            fail("Invalid or duplicate joint: " + j.name);
+        j.parent = linkIds.value(e.child("parent").attr("link"), -1);
+        j.child = linkIds.value(e.child("child").attr("link"), -1);
+        if (j.parent < 0 || j.child < 0 || r.links[j.child].parentJoint >= 0)
+            fail("Bad parent or child: " + j.name);
+        j.origin = origin(e);
+        if (j.type == "revolute" || j.continuous() || j.linear()) {
+            gp_Vec axis = vector3(e.child("axis").attr("xyz", "1 0 0"));
+            if (axis.SquareMagnitude() < 1e-20)
+                fail("Zero axis: " + j.name);
+            j.axis = gp_Dir(axis);
+            if (j.continuous()) {
+                j.low = -pi;
+                j.high = pi;
+            }
+            else {
+                const auto& lim = e.child("limit");
+                double f = j.linear() ? 1000 : 1;
+                j.low = f * number(lim.attr("lower", "0"));
+                j.high = f * number(lim.attr("upper", "0"));
+                if (j.low > j.high)
+                    fail("Reversed limits: " + j.name);
+                if (j.low == j.high)
+                    r.warnings << "Locked joint (no range): " + j.name;
+            }
+            if (e.has("mimic")) {
+                const auto& m = e.child("mimic");
+                j.mimic = m.attr("joint");
+                if (j.mimic.isEmpty())
+                    fail("Missing mimic reference: " + j.name);
+                j.multiplier = number(m.attr("multiplier", "1"));
+                j.offset = number(m.attr("offset", "0")) * (j.linear() ? 1000 : 1);
+            }
+        }
+        else if (j.type != "fixed") {
+            r.warnings << "Held at origin: " + j.name + " (" + j.type + ")";
+            j.type = "fixed";
+        }
+        int idx = int(r.joints.size());
+        jointIds[j.name] = idx;
+        r.links[j.child].parentJoint = idx;
+        r.joints.push_back(j);
+    }
+    r.finishTree();
+    return model;
+}
+} // namespace
+
+std::shared_ptr<UrdfRobot> UrdfRobot::readKinematics(const QString& path)
+{
+    return parseKinematics(readRobotXml(path), path);
+}
+
+void UrdfRobot::finishTree()
+{
+    auto& r = *this;
+    QHash<QString, int> jointIds;
+    for (int i = 0; i < int(joints.size()); ++i)
+        jointIds.insert(joints[i].name, i);
+    std::vector<int> ready, done(r.joints.size(), 0);
+    std::vector<std::vector<int>> children(r.links.size());
+    for (int i = 0; i < int(r.links.size()); ++i)
+        if (r.links[i].parentJoint < 0)
+            ready.push_back(i);
+    if (ready.size() != 1)
+        fail("Joint definitions must have exactly one root link");
+    for (int i = 0; i < int(r.joints.size()); ++i) {
+        auto& j = r.joints[i];
+        children[j.parent].push_back(i);
+        if (j.mimic.isEmpty()) {
+            done[i] = 1;
+            continue;
+        }
+        j.source = jointIds.value(j.mimic, -1);
+        if (j.source < 0 || j.linear() != r.joints[j.source].linear())
+            fail("Invalid mimic target: " + j.name);
+    }
+    for (size_t k = 0; k < ready.size(); ++k)
+        for (int id : children[ready[k]]) {
+            r.order.push_back(id);
+            ready.push_back(r.joints[id].child);
+        }
+    if (ready.size() != r.links.size())
+        fail("Cyclic link graph");
+    for (;;) {
+        int n = 0, changed = 0;
+        for (int i : r.order)
+            if (!done[i]) {
+                ++n;
+                if (done[r.joints[i].source]) {
+                    r.mimicOrder.push_back(i);
+                    done[i] = 1;
+                    ++changed;
+                }
+            }
+        if (!n)
+            break;
+        if (!changed)
+            fail("Cyclic mimic joints");
+    }
+    r.reset();
+}
 bool IO::UrdfReader::readFile(const FilePath& fp, TaskProgress* progress)
 {
     try {
         const auto path = filepathTo<QString>(fp);
-        QFile input(path);
-        if (!input.open(QIODevice::ReadOnly))
-            fail(input.errorString());
-        QXmlStreamReader xml(&input);
-        while (!xml.atEnd() && !xml.isStartElement()) {
-            if (xml.readNext() == QXmlStreamReader::DTD)
-                fail("DTD is not supported");
-        }
-        if (xml.name().toString() != "robot")
-            fail("Expected a URDF robot element");
-        auto root = parse(xml);
-        while (!xml.atEnd())
-            xml.readNext();
-        if (xml.hasError())
-            fail(xml.errorString());
-        model = std::make_shared<UrdfRobot>();
+        auto root = readRobotXml(path);
+        model = parseKinematics(root, path);
         auto& r = *model;
-        r.name = root.attr("name", QFileInfo(path).completeBaseName());
+        QHash<QString, int> linkIds;
+        for (int i = 0; i < int(r.links.size()); ++i)
+            linkIds.insert(r.links[i].name, i);
         QHash<QString, QColor> materials;
-        QHash<QString, int> linkIds, jointIds;
         QHash<QString, TopoDS_Shape> cache;
-        for (const auto& e : root.children) {
+        for (const auto& e : root.children)
             if (e.tag == "material")
                 materials.insert(e.attr("name"), color(e));
-            if (e.tag != "link")
-                continue;
-            auto name = e.attr("name");
-            if (name.isEmpty() || linkIds.contains(name))
-                fail("Invalid or duplicate link: " + name);
-            linkIds[name] = int(r.links.size());
-            r.links.push_back({ name });
-        }
-        if (r.links.empty())
-            fail("No links. Expand Xacro first.");
-        for (const auto& e : root.children) {
-            if (e.tag != "joint")
-                continue;
-            UrdfRobot::Joint j;
-            j.name = e.attr("name");
-            j.type = e.attr("type");
-            if (j.name.isEmpty() || jointIds.contains(j.name))
-                fail("Invalid or duplicate joint: " + j.name);
-            j.parent = linkIds.value(e.child("parent").attr("link"), -1);
-            j.child = linkIds.value(e.child("child").attr("link"), -1);
-            if (j.parent < 0 || j.child < 0 || r.links[j.child].parentJoint >= 0)
-                fail("Bad parent or child: " + j.name);
-            j.origin = origin(e);
-            if (j.type == "revolute" || j.continuous() || j.linear()) {
-                gp_Vec axis = vector3(e.child("axis").attr("xyz", "1 0 0"));
-                if (axis.SquareMagnitude() < 1e-20)
-                    fail("Zero axis: " + j.name);
-                j.axis = gp_Dir(axis);
-                if (j.continuous()) {
-                    j.low = -pi;
-                    j.high = pi;
-                }
-                else {
-                    const auto& lim = e.child("limit");
-                    double f = j.linear() ? 1000 : 1;
-                    j.low = f * number(lim.attr("lower", "0"));
-                    j.high = f * number(lim.attr("upper", "0"));
-                    if (j.low > j.high)
-                        fail("Reversed limits: " + j.name);
-                    if (j.low == j.high)
-                        r.warnings << "Locked joint (no range): " + j.name;
-                }
-                if (e.has("mimic")) {
-                    const auto& m = e.child("mimic");
-                    j.mimic = m.attr("joint");
-                    if (j.mimic.isEmpty())
-                        fail("Missing mimic reference: " + j.name);
-                    j.multiplier = number(m.attr("multiplier", "1"));
-                    j.offset = number(m.attr("offset", "0")) * (j.linear() ? 1000 : 1);
-                }
-            }
-            else if (j.type != "fixed") {
-                r.warnings << "Held at origin: " + j.name + " (" + j.type + ")";
-                j.type = "fixed";
-            }
-            int idx = int(r.joints.size());
-            jointIds[j.name] = idx;
-            r.links[j.child].parentJoint = idx;
-            r.joints.push_back(j);
-        }
-        std::vector<int> ready, done(r.joints.size(), 0);
-        std::vector<std::vector<int>> children(r.links.size());
-        for (int i = 0; i < int(r.links.size()); ++i)
-            if (r.links[i].parentJoint < 0)
-                ready.push_back(i);
-        if (ready.size() != 1)
-            fail("URDF must have one root link");
-        for (int i = 0; i < int(r.joints.size()); ++i) {
-            auto& j = r.joints[i];
-            children[j.parent].push_back(i);
-            if (j.mimic.isEmpty()) {
-                done[i] = 1;
-                continue;
-            }
-            j.source = jointIds.value(j.mimic, -1);
-            if (j.source < 0 || j.linear() != r.joints[j.source].linear())
-                fail("Invalid mimic target: " + j.name);
-        }
-        for (size_t k = 0; k < ready.size(); ++k)
-            for (int id : children[ready[k]]) {
-                r.order.push_back(id);
-                ready.push_back(r.joints[id].child);
-            }
-        if (ready.size() != r.links.size())
-            fail("Cyclic link graph");
-        for (;;) {
-            int n = 0, changed = 0;
-            for (int i : r.order)
-                if (!done[i]) {
-                    ++n;
-                    if (done[r.joints[i].source]) {
-                        r.mimicOrder.push_back(i);
-                        done[i] = 1;
-                        ++changed;
-                    }
-                }
-            if (!n)
-                break;
-            if (!changed)
-                fail("Cyclic mimic joints");
-        }
-        r.reset();
         int count = 0, loaded = 0;
         for (const auto& e : root.children)
             if (e.tag == "link") {

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "urdf_robot.h"
+#include "step_motion.h"
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QFileInfo>
 #include "widget_gui_document.h"
 #include "widget_occ_view.h"
 #include "app_module.h"
@@ -157,6 +161,7 @@ public:
         });
         tools->addSpacing(5);
         tools->addWidget(mode);
+        initStepMenu(tools);
         panelToggle = new QToolButton;
         panelToggle->setText("Joints");
         panelToggle->setAutoRaise(true);
@@ -174,10 +179,124 @@ public:
         auto boundsConn = doc->signalGraphicsBoundingBoxChanged.connectSlot([this](const Bnd_Box&) {
             if (doc->document()->robot != robot)
                 attach();
+            scheduleScan();
         });
         connect(this, &QObject::destroyed, [boundsConn]() mutable { boundsConn.disconnect(); });
         if (doc->document()->robot)
             attach();
+        scheduleScan();
+    }
+    QToolButton* motion = nullptr;
+    QAction *sourceLabel = nullptr, *detachAction = nullptr;
+    bool scanPending = false;
+    void initStepMenu(QHBoxLayout* tools)
+    {
+        motion = new QToolButton;
+        motion->setObjectName("stepMotion");
+        motion->setPopupMode(QToolButton::InstantPopup);
+        motion->setText("Motion");
+        motion->setAutoRaise(true);
+        motion->setMinimumWidth(86);
+        motion->setStyleSheet("QToolButton{font: 13px 'Segoe UI';padding:4px 13px 4px 5px;}");
+        motion->setToolTip("Load joint definitions or export the STEP assembly structure");
+        tools->addWidget(motion);
+        motion->hide();
+        auto menu = new QMenu(motion);
+        motion->setMenu(menu);
+        sourceLabel = menu->addAction("Static assembly");
+        sourceLabel->setEnabled(false);
+        menu->addSeparator();
+        auto load = menu->addAction("Load joint definitions…");
+        connect(load, &QAction::triggered, this, [this] {
+            auto path = QFileDialog::getOpenFileName(owner, "Load joint definitions",
+                QFileInfo(StepMotion::stepPath(doc)).absolutePath(),
+                "Joint definitions (*.urdf *.json);;All files (*)");
+            if (!path.isEmpty())
+                loadMotion(path, true);
+        });
+        auto reload = menu->addAction("Reload joint definitions");
+        reload->setObjectName("reloadMotion");
+        connect(reload, &QAction::triggered, this,
+            [this] { loadMotion(robot ? robot->motionPath : QString(), true); });
+        detachAction = menu->addAction("Return to static assembly");
+        detachAction->setObjectName("detachMotion");
+        detachAction->setEnabled(false);
+        connect(detachAction, &QAction::triggered, this, [this] { setStepMotion({}); });
+        menu->addSeparator();
+        auto save = menu->addAction("Export assembly structure…");
+        save->setObjectName("exportAssembly");
+        connect(save, &QAction::triggered, this, [this] {
+            QString path = QFileDialog::getSaveFileName(owner, "Export assembly structure",
+                StepMotion::sibling(doc, ".assembly.json"), "Assembly structure (*.json)");
+            if (path.isEmpty())
+                return;
+            try {
+                StepMotion::saveStructure(doc, path);
+            }
+            catch (const Standard_Failure& e) {
+                QMessageBox::warning(owner, "Export failed", QString::fromUtf8(e.GetMessageString()));
+            }
+            catch (const std::exception& e) {
+                QMessageBox::warning(owner, "Export failed", QString::fromUtf8(e.what()));
+            }
+        });
+    }
+    void setStepMotion(std::shared_ptr<UrdfRobot> model)
+    {
+        if (explode->isChecked())
+            explode->setChecked(false);
+        doc->setExplodingFactor(0.);
+        doc->document()->robot = std::move(model);
+        attach();
+        detachAction->setEnabled(bool(robot));
+        const auto src = robot ? QFileInfo(robot->motionPath).fileName() : QString("Static assembly");
+        motion->setText("Motion");
+        sourceLabel->setText(src);
+        motion->setToolTip(
+            robot ? robot->motionPath : "Load joint definitions or export the STEP assembly structure");
+        mode->parentWidget()->parentWidget()->adjustSize();
+        doc->v3dView()->ZFitAll();
+        owner->view()->redraw();
+    }
+    void loadMotion(const QString& path, bool manual)
+    {
+        QString error;
+        try {
+            auto model = StepMotion::load(doc, path);
+            if (model)
+                setStepMotion(std::move(model));
+            else if (manual)
+                error = "No matching sidecar found. Choose Load joint definitions to select a file.";
+            if (error.isEmpty())
+                return;
+        }
+        catch (const Standard_Failure& ex) {
+            error = QString::fromUtf8(ex.GetMessageString());
+        }
+        catch (const std::exception& ex) {
+            error = QString::fromUtf8(ex.what());
+        }
+        motion->setText("Motion !");
+        motion->setToolTip(error);
+        if (!robot)
+            sourceLabel->setText("Static · " + error.left(75));
+        mode->parentWidget()->parentWidget()->adjustSize();
+        if (manual)
+            QMessageBox::warning(owner, "Could not load joint definitions", error);
+    }
+    void scheduleScan()
+    {
+        if (scanPending)
+            return;
+        scanPending = true;
+        QTimer::singleShot(0, this, [this] {
+            scanPending = false;
+            const bool step = !StepMotion::stepPath(doc).isEmpty() && doc->document()->entityCount() > 0;
+            motion->setVisible(step);
+            mode->parentWidget()->parentWidget()->adjustSize();
+            if (step && !robot)
+                loadMotion({}, false);
+        });
     }
     void attach()
     {
@@ -196,24 +315,40 @@ public:
         mode->parentWidget()->parentWidget()->adjustSize();
         if (!robot)
             return;
-        // Triangle seams on imported meshes obscure the link contours.
-        for (const auto& driver : doc->guiApplication()->graphicsObjectDrivers())
-            if (driver->IsKind(STANDARD_TYPE(GraphicsShapeObjectDriver)))
-                doc->setActiveDisplayMode(driver, GraphicsShapeObjectDriver::DisplayMode_Shaded);
-        auto rootId = doc->document()->firstEntityNodeId();
-        doc->foreachGraphicsObject(rootId, [&](GraphicsObjectPtr obj) {
-            const auto id = doc->nodeFromGraphicsObject(obj);
-            if (!id)
-                return;
-            auto label = doc->document()->modelTreeNodeLabel(id);
-            for (int i = 0; i < int(robot->links.size()); ++i) {
-                for (auto& visual : robot->links[i].visuals)
-                    if (visual.instance == label) {
-                        objects.push_back({ i, obj, visual.local, id });
+        if (!robot->motionPath.isEmpty()) {
+            // A STEP document already contains the zero pose, possibly baked into
+            // each solid. Convert its native placement to link-local only once.
+            for (auto root : doc->document()->allEntityNodeIds()) {
+                doc->foreachGraphicsObject(root, [&](GraphicsObjectPtr obj) {
+                    const auto id = doc->nodeFromGraphicsObject(obj);
+                    const int link = robot->stepLinks.value(id, -1);
+                    if (link < 0)
                         return;
-                    }
+                    const gp_Trsf rest = doc->graphicsScene()->objectTransformation(obj);
+                    objects.push_back({ link, obj, robot->links[link].world.Inverted() * rest, id });
+                });
             }
-        });
+        }
+        else {
+            // Triangle seams on imported meshes obscure the link contours.
+            for (const auto& driver : doc->guiApplication()->graphicsObjectDrivers())
+                if (driver->IsKind(STANDARD_TYPE(GraphicsShapeObjectDriver)))
+                    doc->setActiveDisplayMode(driver, GraphicsShapeObjectDriver::DisplayMode_Shaded);
+            auto rootId = doc->document()->firstEntityNodeId();
+            doc->foreachGraphicsObject(rootId, [&](GraphicsObjectPtr obj) {
+                const auto id = doc->nodeFromGraphicsObject(obj);
+                if (!id)
+                    return;
+                auto label = doc->document()->modelTreeNodeLabel(id);
+                for (int i = 0; i < int(robot->links.size()); ++i) {
+                    for (auto& visual : robot->links[i].visuals)
+                        if (visual.instance == label) {
+                            objects.push_back({ i, obj, visual.local, id });
+                            return;
+                        }
+                }
+            });
+        }
         panel = new QWidget(owner);
         panel->setObjectName("urdfPanel");
         panel->setFixedWidth(288);
@@ -245,7 +380,8 @@ public:
         layout->addLayout(header);
         auto robotName = new QLabel;
         robotName->setTextFormat(Qt::PlainText);
-        robotName->setText(robot->name);
+        robotName->setText(
+            robot->motionPath.isEmpty() ? robot->name : QFileInfo(robot->motionPath).fileName());
         robotName->setMinimumWidth(1);
         robotName->setToolTip(robot->name);
         layout->addWidget(robotName);
@@ -300,7 +436,7 @@ public:
             spin->setObjectName("value_" + j.name);
             spin->setKeyboardTracking(false);
             spin->setDecimals(3);
-            spin->setFixedWidth(117);
+            spin->setFixedWidth(137);
             spin->setRange(j.continuous() ? -360000. : j.low * j.displayFactor(),
                 j.continuous() ? 360000. : j.high * j.displayFactor());
             spin->setSingleStep(j.linear() ? 0.5 : 1.);
@@ -432,7 +568,8 @@ public:
             return;
         robot->reset();
         current = -1;
-        info->setText("Pose reset to the URDF joint origins and limits.");
+        info->setText(robot->motionPath.isEmpty() ? "Pose reset to the URDF joint origins and limits."
+                                                  : "Restored the original STEP pose.");
         pose();
     }
     void change(int i, double value)

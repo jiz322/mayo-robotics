@@ -10,6 +10,7 @@
 #include <QString>
 #include <QStringList>
 #include <QColor>
+#include <QHash>
 #include <vector>
 #include <algorithm>
 
@@ -27,6 +28,7 @@ struct UrdfRobot {
         int parentJoint = -1;
         gp_Trsf world;
         std::vector<Visual> visuals;
+        bool expectsGeometry = false;
     };
     struct Joint {
         QString name, type, mimic;
@@ -46,6 +48,11 @@ struct UrdfRobot {
     std::vector<Joint> joints;
     std::vector<int> order, mimicOrder;
     TDF_Label root;
+    // STEP occurrences are keyed by their instance node, not their shared product.
+    QHash<TreeNodeId, int> stepLinks;
+    QString motionPath;
+    static std::shared_ptr<UrdfRobot> readKinematics(const QString& path);
+    void finishTree();
     void update();
     void reset();
     int driver(int link) const;
