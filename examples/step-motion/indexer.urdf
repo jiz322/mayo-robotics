@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<robot name="Indexing arm">
+  <!-- Joint definitions only. The solids come from indexer.step. -->
+  <link name="Base"/>
+  <link name="Arm"/>
+  <link name="Slider"/>
+  <joint name="swing" type="revolute">
+    <parent link="Base"/>
+    <child link="Arm"/>
+    <origin xyz="0.020 -0.008 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.35619449" upper="2.35619449" effort="1" velocity="1"/>
+  </joint>
+  <joint name="extend" type="prismatic">
+    <parent link="Arm"/>
+    <child link="Slider"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0" upper="0.035" effort="1" velocity="0.1"/>
+  </joint>
+</robot>

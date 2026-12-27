@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Indexing arm",
+  "joints": [
+    {
+      "name": "swing",
+      "type": "revolute",
+      "parent": "Base",
+      "child": "Arm",
+      "origin_mm": [20, -8, 0],
+      "axis": [0, 0, 1],
+      "limits_deg": [-135, 135]
+    },
+    {
+      "name": "extend",
+      "type": "prismatic",
+      "parent": "Arm",
+      "child": "Slider",
+      "axis": [1, 0, 0],
+      "limits_mm": [0, 35]
+    }
+  ]
+}

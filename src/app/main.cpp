@@ -426,7 +426,17 @@ static int runApp(QCoreApplication* qtApp)
     if (qEnvironmentVariableIsSet("MAYO_RUN_VIEW_TEST")) {
         mainWindow.setAttribute(Qt::WA_DontShowOnScreen);
         mainWindow.resize(1440, 890);
-        QTimer::singleShot(4200, qtApp, [&] { qtApp->exit(checkRobot(mainWindow)); });
+        // Wait for the background importer and the queued view callbacks.
+        auto waitForModel = new QTimer(&mainWindow);
+        QObject::connect(waitForModel, &QTimer::timeout, &mainWindow, [&, waitForModel] {
+            auto w = mainWindow.findChild<WidgetGuiDocument*>();
+            if (w && w->guiDocument()->document()->entityCount() > 0) {
+                waitForModel->stop();
+                QTimer::singleShot(1300, qtApp, [&] { qtApp->exit(checkRobot(mainWindow)); });
+            }
+        });
+        waitForModel->start(250);
+        QTimer::singleShot(35000, qtApp, [&] { qtApp->exit(12); });
     }
 #endif
     mainWindow.show();

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include "step_motion.h"
+#include <QJsonArray>
 #include <QMenu>
 #include <stdexcept>
 #include <cmath>
@@ -18,7 +20,7 @@
 namespace Mayo {
 static int checkRobot(MainWindow& mw)
 {
-    if (QCoreApplication::arguments().last().endsWith(".step"))
+    if (QCoreApplication::arguments().last().endsWith("cube.step"))
         return visibilityTest(mw);
     QFile file("robot-qa.txt");
     file.open(QIODevice::WriteOnly | QIODevice::Text);
@@ -46,11 +48,20 @@ static int checkRobot(MainWindow& mw)
         };
         capture("start.png");
         check(w->controller()->navigationStyle() == View3dNavigationStyle::SolidWorks, "SOLIDWORKS default");
-        check(bool(robot), "Parsed URDF");
+        bool step = !StepMotion::stepPath(g).isEmpty();
+        if (step) {
+            auto motion = w->findChild<QToolButton*>("stepMotion");
+            check(motion && motion->isVisible(), "STEP motion menu");
+            out << "Motion " << motion->toolTip() << "\n";
+            StepMotion::saveStructure(g, "export.assembly.json");
+            check(QFile::exists("export.assembly.json"), "Export STEP assembly");
+        }
+        check(bool(robot), "Loaded kinematics");
         auto& r = *robot;
         out << r.name << "  links " << r.links.size() << " joints " << r.joints.size() << " notes "
             << r.warnings.join("; ") << "\n";
         check(r.warnings.isEmpty(), "No missing assets");
+        const bool indexer = step && r.name == "Indexing arm";
         bool big = r.name.startsWith("big_thigh_s33");
         auto field = [&](QString name) {
             auto p = w->findChild<QDoubleSpinBox*>("value_" + name);
@@ -69,7 +80,7 @@ static int checkRobot(MainWindow& mw)
             if (i->objectName().startsWith("slider_"))
                 ++controls;
         out << "controls " << controls << "\n";
-        check(controls == (big ? 6 : 4), "All independently movable axes have sliders");
+        check(controls == (big ? 6 : indexer ? 2 : 4), "All independently movable axes have sliders");
         auto reset = w->findChild<QPushButton*>("resetPose");
         check(reset, "Reset button");
         struct Obj {
@@ -83,6 +94,12 @@ static int checkRobot(MainWindow& mw)
         g->foreachGraphicsObject(d->firstEntityNodeId(), [&](GraphicsObjectPtr o) {
             ++total;
             auto id = g->nodeFromGraphicsObject(o);
+            if (step) {
+                const int link = r.stepLinks.value(id, -1);
+                if (link >= 0)
+                    os.push_back({ link, id, o, r.links[link].world.Inverted() * o->LocalTransformation() });
+                return;
+            }
             auto label = d->modelTreeNodeLabel(id);
             for (int i = 0; i < int(r.links.size()); ++i)
                 for (auto& a : r.links[i].visuals)
@@ -90,7 +107,12 @@ static int checkRobot(MainWindow& mw)
                         os.push_back({ i, id, o, a.local });
         });
         out << "objects " << total << " mapped " << os.size() << "\n";
-        check(total == (big ? 55 : 8) && int(os.size()) == total, "Every visual maps to a rendered instance");
+        check(total
+                    == (big           ? (step ? 56 : 55)
+                            : indexer ? 11
+                                      : 8)
+                && int(os.size()) == total,
+            "Every visual maps to a rendered instance");
         auto consistent = [&] {
             for (auto& obj : os) {
                 gp_Trsf t = obj.p->LocalTransformation();
@@ -106,7 +128,75 @@ static int checkRobot(MainWindow& mw)
             return true;
         };
         check(consistent(), "Loaded positions and RPY match the scene");
-        if (big) {
+        if (indexer) {
+            const bool urdf = StepMotion::stepPath(g).endsWith(".stp", Qt::CaseInsensitive);
+            check(r.motionPath.endsWith(urdf ? ".urdf" : ".joints.json"), "Selected intended sidecar");
+            auto original = StepMotion::structure(g);
+            const auto nodes = original.value("components").toArray();
+            check(nodes.size() == 15, "Collapsed reference and product pairs");
+            QString capId;
+            int caps = 0;
+            bool cylinders = false;
+            for (const auto& value : nodes) {
+                const auto v = value.toObject();
+                if (v.value("name").toString() == "Cap") {
+                    capId = v.value("id").toString();
+                    ++caps;
+                }
+                if (!v.value("cylinders").toArray().isEmpty())
+                    cylinders = true;
+            }
+            check(caps == 2 && cylinders, "Duplicate names and analytic cylinders exported");
+            std::vector<gp_Trsf> rest;
+            for (const auto& item : os)
+                rest.push_back(item.p->LocalTransformation());
+            field("swing")->setValue(90.);
+            field("extend")->setValue(25.);
+            check(consistent(), "STEP group placements follow both joints");
+            bool ok = true;
+            for (size_t i = 0; i < os.size(); ++i) {
+                const gp_Trsf delta = os[i].p->LocalTransformation() * rest[i].Inverted();
+                const auto key = r.links[os[i].link].name;
+                gp_Pnt p(129, -8, 16);
+                const gp_Pnt expected = key == "Base" ? p : gp_Pnt(20, key == "Arm" ? 101 : 126, 16);
+                ok = ok && p.Transformed(delta).Distance(expected) < 1.e-6;
+            }
+            check(ok, "Independent 90 degree pivot and 25 mm travel on a rotated axis");
+            check(
+                StepMotion::structure(g) == original, "Export reports original placements even while posed");
+            field("swing")->setValue(38.);
+            field("extend")->setValue(24.);
+            QKeyEvent fitKey(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
+            QCoreApplication::sendEvent(vw, &fitKey);
+            capture("posed.png");
+            field("extend")->setValue(105.);
+            check(r.joints[index("extend")].q == 35, "Prismatic travel clamped");
+            reset->click();
+            check(consistent(), "Reset STEP model");
+            auto attempt = [&](QString selector, QString axis) -> QString {
+                const auto json = QString(
+                    R"({"joints":[{"name":"test","type":"continuous","parent":"$world","child":"tip","origin_mm":[0,0,0],"axis":%1}],"bindings":{"tip":"%2"}})")
+                                      .arg(axis, selector);
+                QFile f("test.joints.json");
+                if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+                    throw std::runtime_error("Test file");
+                f.write(json.toUtf8());
+                f.close();
+                try {
+                    auto parsed = StepMotion::load(g, f.fileName());
+                    return QString::number(parsed->stepLinks.size());
+                }
+                catch (const std::exception& e) {
+                    return QString::fromUtf8(e.what());
+                }
+            };
+            check(attempt("Cap", "[0,0,1]").contains("Ambiguous"), "Reject ambiguous name");
+            check(attempt(capId, "[0,0,1]") == "1", "Occurrence ID binds one component");
+            check(attempt("Missing", "[0,0,1]").contains("No STEP component"), "Reject unknown component");
+            check(attempt(capId, "[0,0,0]").contains("Zero axis"), "Reject zero axis");
+            check(d->robot == robot && consistent(), "Failed loads leave pose intact");
+        }
+        else if (big) {
             const auto knee = r.joints[index("knee1")].child, other = r.joints[index("knee2")].child;
             auto pos = [&](int i) { return gp_Pnt(100, 200, 300).Transformed(r.links[i].world); };
             auto a = pos(knee), b = pos(other);
@@ -116,7 +206,21 @@ static int checkRobot(MainWindow& mw)
             field("hip_pitch1")->setValue(47.);
             field("knee1")->setValue(-84.);
             capture("posed.png");
-            check(consistent(), "All 55 visuals follow the pose");
+            check(consistent(), "Every rendered part follows the pose");
+            if (step) {
+                QFile f("matrices.txt");
+                f.open(QIODevice::WriteOnly | QIODevice::Truncate);
+                QTextStream lines(&f);
+                lines.setRealNumberPrecision(16);
+                for (const auto& o : os) {
+                    lines << o.id;
+                    const auto& t = o.p->LocalTransformation();
+                    for (int row = 1; row <= 3; ++row)
+                        for (int c = 1; c <= 4; ++c)
+                            lines << " " << t.Value(row, c);
+                    lines << "\n";
+                }
+            }
             field("knee2")->setValue(-200);
             check(std::abs(r.joints[index("knee2")].q + 1.4) < .00002, "Knee limit");
             w->findChild<QSlider*>("slider_knee1")->setValue(10000);
@@ -162,12 +266,13 @@ static int checkRobot(MainWindow& mw)
                     if (!id)
                         continue;
                     for (auto& obj : os)
-                        if (obj.id == id && r.driver(obj.link) == j)
+                        if (obj.id == id && r.driver(obj.link) == j && at({ x - 5, y }) == id
+                            && at({ x + 5, y }) == id && at({ x, y - 5 }) == id && at({ x, y + 5 }) == id)
                             return QPoint(x, y);
                 }
             return QPoint(-1, -1);
         };
-        auto testId = index(big ? "knee1" : "elbow");
+        auto testId = index(big ? "knee1" : indexer ? "swing" : "elbow");
         auto a = find(testId);
         out << "drag " << a.x() << "," << a.y() << "\n";
         check(a.x() >= 0, "Found draggable rendered link");
@@ -210,7 +315,12 @@ static int checkRobot(MainWindow& mw)
                 Qt::NoScrollPhase, false);
             QCoreApplication::sendEvent(vw, &e);
         };
+        const gp_Pnt anchor(2. * a.x() / vw->width() - 1., 1. - 2. * a.y() / vw->height(), 0.);
+        const auto worldAnchor = cam->UnProject(anchor);
         wheel(-1);
+        const auto projected = cam->Project(worldAnchor);
+        check(std::hypot(projected.X() - anchor.X(), projected.Y() - anchor.Y()) < 1.e-6,
+            "Wheel preserves projected point under cursor");
         check(cam->Scale() < sc && at(a) == hit, "Wheel down zooms in at cursor");
         wheel(1);
         check(std::abs(cam->Scale() - sc) < 1.e-6, "Wheel up zooms out");
@@ -262,6 +372,15 @@ static int checkRobot(MainWindow& mw)
         m->menu()->actions().at(0)->trigger();
         check(w->controller()->navigationStyle() == View3dNavigationStyle::SolidWorks,
             "Can switch back to SOLIDWORKS mode");
+        if (step) {
+            auto menu = w->findChild<QToolButton*>("stepMotion")->menu();
+            menu->findChild<QAction*>("detachMotion")->trigger();
+            pump();
+            check(!d->robot && consistent(), "Detach restores the STEP assembly");
+            menu->findChild<QAction*>("reloadMotion")->trigger();
+            pump();
+            check(d->robot && d->robot->stepLinks.size() == total, "Reload finds STEP links");
+        }
         out << "PASS\n";
         return 0;
     }

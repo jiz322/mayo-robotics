@@ -580,9 +580,12 @@ if(Mayo_BuildApp)
         enable_testing()
         target_compile_definitions(mayo PRIVATE MAYO_ROBOTICS_VIEW_TESTS)
         function(add_robotics_view_test name model scale)
+            if(NOT IS_ABSOLUTE "${model}")
+                set(model "${PROJECT_SOURCE_DIR}/${model}")
+            endif()
             set(workdir "${CMAKE_CURRENT_BINARY_DIR}/robotics-tests/${name}")
             file(MAKE_DIRECTORY "${workdir}")
-            add_test(NAME "robotics.${name}" COMMAND mayo "${PROJECT_SOURCE_DIR}/${model}"
+            add_test(NAME "robotics.${name}" COMMAND mayo "${model}"
                      WORKING_DIRECTORY "${workdir}")
             set_tests_properties("robotics.${name}" PROPERTIES
                 ENVIRONMENT "MAYO_RUN_VIEW_TEST=1;QT_SCALE_FACTOR=${scale}"
@@ -590,6 +593,12 @@ if(Mayo_BuildApp)
         endfunction()
         add_robotics_view_test(visibility tests/inputs/cube.step 1)
         add_robotics_view_test(arm examples/inspection-arm.urdf 1)
+        add_robotics_view_test(step_json examples/step-motion/indexer.step 1)
+        # Exercise .stp + URDF without the higher-priority JSON file.
+        set(motionFixture "${CMAKE_CURRENT_BINARY_DIR}/robotics-tests/fixture")
+        configure_file(examples/step-motion/indexer.step "${motionFixture}/indexer.stp" COPYONLY)
+        configure_file(examples/step-motion/indexer.urdf "${motionFixture}/indexer.urdf" COPYONLY)
+        add_robotics_view_test(step_urdf "${motionFixture}/indexer.stp" 1.5)
         if(Mayo_BuildPluginAssimp)
             add_robotics_view_test(big_thigh examples/big_thigh/robot.urdf 1)
             add_robotics_view_test(big_thigh_hidpi examples/big_thigh/robot.urdf 1.5)
