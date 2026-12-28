@@ -6,18 +6,17 @@ When an AI agent changes a CAD script, you still need to see what it built. Did 
 
 Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by Fougue. It runs locally with no AI account, API key, or full CAD authoring suite required. Bring your own design tools and AI agent.
 
-[Windows download](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-0.10.0-robot.5-win64.zip) · [STEP motion demo](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/STEP-Motion-Demo.zip) · [Sample robot](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Big-Thigh-V9G.zip) · [Build from source](doc/robotics-build.md)
+**[Download for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
 
 ![Big Thigh V9G in Mayo Robotics with one knee bent and six joint controls visible](doc/big-thigh-v9g.png)
 
 ## Try it on Windows
 
-The Windows download contains the viewer executable and uses the libraries from Mayo 0.10.0.
+The ZIP includes the viewer, runtime libraries, plugins and three examples. No installer or separate Mayo download is needed. This community build is unsigned.
 
-1. Download and extract [Mayo 0.10.0 for Windows x64](https://github.com/fougue/mayo/releases/download/v0.10.0/Mayo-0.10.0-win64-binaries.zip) into a new folder.
-2. Extract the [Mayo Robotics ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-0.10.0-robot.5-win64.zip). Copy `mayo-robotics.exe` into the folder beside `mayo.exe`. Keep the DLLs and plugin directories in place.
-3. Launch **mayo-robotics.exe**. The two viewers keep separate preferences and recent files.
-4. Extract the [Big Thigh V9G sample](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Big-Thigh-V9G.zip) and open `robot.urdf` with **File → Open**. Keep `assets/` beside it.
+1. Right-click the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-Windows-x64.zip) and choose **Extract All**.
+2. Open the extracted folder and double-click **mayo-robotics.exe**. Keep the files and folders together.
+3. Choose **File → Open** and try `examples/step-motion/indexer.step` or `examples/big_thigh/robot.urdf`. Drag the orange arm or a shin to move its joint.
 
 ## Review an AI-generated design
 

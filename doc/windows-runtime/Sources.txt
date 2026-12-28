@@ -1,0 +1,51 @@
+Mayo Robotics for Windows x64
+
+Viewer and examples (BSD 2-Clause, see ../LICENSE.txt)
+https://github.com/jiz322/mayo-robotics/releases
+https://github.com/jiz322/mayo-robotics/blob/main/doc/robotics-build.md
+
+The DLLs, plugins, configuration and data files are from Fougue's Mayo
+0.10.0 Windows x64 distribution. The libraries are dynamically linked.
+You may replace the LGPL libraries with compatible modified builds and
+debug those modifications. Keep the DLL names and plugin layout intact.
+https://github.com/fougue/mayo/releases/tag/v0.10.0
+
+Qt 5.15.18 (LGPL v3, see 3rdparty_licenses.md and GPLv3.txt)
+Copyright The Qt Company Ltd. and other contributors.
+https://download.qt.io/archive/qt/5.15/5.15.18/submodules/qtbase-everywhere-opensource-src-5.15.18.zip
+https://download.qt.io/archive/qt/5.15/5.15.18/submodules/qtsvg-everywhere-opensource-src-5.15.18.zip
+https://download.qt.io/archive/qt/5.15/5.15.18/submodules/qtwinextras-everywhere-opensource-src-5.15.18.zip
+
+Open CASCADE Technology 7.9.3 (LGPL v2.1 with OCCT exception)
+See 3rdparty_licenses.md for the license and exception.
+https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_9_3.zip
+
+This software uses libraries from the FFmpeg project under the LGPL v2.1
+or later. See the LGPL v2.1 text in 3rdparty_licenses.md.
+https://ffmpeg.org/releases/ffmpeg-3.3.4.tar.xz
+Build options reported by the DLLs
+--enable-shared --disable-static --prefix=/d/build_ffmpeg/ffmpeg-3.3.4-64
+--toolchain=msvc --arch=amd64 --disable-asm --disable-yasm --disable-swresample
+
+Assimp 6.0.5 (see Assimp.txt)
+https://github.com/assimp/assimp/tree/v6.0.5
+
+FreeImage 3.18.0 (FreeImage Public License, see FreeImage.txt)
+https://freeimage.sourceforge.io/download.html
+
+FreeType 2.13.3 (see FreeType.txt)
+Portions of this software are copyright (C) 2024 The FreeType Project
+(www.freetype.org). All rights reserved.
+https://github.com/freetype/freetype/tree/VER-2-13-3
+
+oneTBB 2021.13.0 (see oneTBB.txt and oneTBB-third-party.txt)
+https://github.com/uxlfoundation/oneTBB/tree/v2021.13.0
+
+OpenVR 1.14.15 (see OpenVR.txt)
+https://github.com/ValveSoftware/openvr/tree/v1.14.15
+
+jemalloc (see jemalloc.txt)
+https://github.com/jemalloc/jemalloc
+
+The package also includes Microsoft Visual C++ runtime components.
+Other project dependency notices are in 3rdparty_licenses.md.

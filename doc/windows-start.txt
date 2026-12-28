@@ -1,0 +1,28 @@
+Mayo Robotics for Windows x64
+https://github.com/jiz322/mayo-robotics
+
+Choose Extract All in Windows, open the extracted folder and double-click
+mayo-robotics.exe. Keep the DLLs, configuration files and folders together.
+This community build is unsigned. No separate Mayo installation is needed.
+
+Try a model with File > Open
+
+  examples/step-motion/indexer.step
+    Drag the orange housing to rotate the arm, then drag the shaft to
+    extend it. The Joints panel also accepts values such as 38 degrees
+    and 24 mm. Keep indexer.joints.json and indexer.urdf beside the STEP.
+
+  examples/big_thigh/robot.urdf
+    Drag a shin to bend the knee. Keep the assets folder beside robot.urdf.
+
+  examples/inspection-arm.urdf
+    Move the grip slider to see both fingers move together.
+
+Hold Shift for fine adjustments. Middle-drag to orbit, scroll to zoom,
+and press F to fit. Press Tab over a part to hide it, Shift+Tab to restore
+it, or M to measure. Reset pose returns the model to its starting position.
+Motion is a preview. The viewer does not check for collisions.
+
+This fork is based on Mayo by Fougue. See LICENSE.txt for the viewer and
+examples. See licenses/Sources.txt for the bundled libraries, their source
+downloads and license notices, including Qt, Open CASCADE and FFmpeg.

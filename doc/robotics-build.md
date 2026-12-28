@@ -21,6 +21,18 @@ cmake --build build-robotics --target mayo --parallel
 
 The executable is `build-robotics/mayo` or `build-robotics/mayo.exe`. Make the matching runtime libraries and Qt platform plugins available before launching. If your Windows SDK layout supports Mayo’s deployment step, configure with `-DMayo_PostBuildCopyRuntimeDLLs=ON`. The binary in the Windows release is renamed `mayo-robotics.exe` so it can live alongside the upstream executable.
 
+## Package the Windows x64 download
+
+Use a trusted x64 Release build with the dependency versions above and `Mayo_RoboticsViewTests=OFF`. From the repository root on Windows, run the [packaging script](../scripts/package-windows.py) with Python 3.9 or later. Python is only needed to build the ZIP.
+
+```powershell
+python scripts/package-windows.py --viewer build-robotics/mayo.exe
+```
+
+For a multi-configuration build, pass `--viewer build-robotics/Release/mayo.exe`. To package offline, add `--runtime path/to/Mayo-0.10.0-win64-binaries.zip`. Otherwise the script downloads that ZIP from Fougue's release. It verifies the SHA-256 digest before using the runtime, excludes the upstream executables, and adds the viewer, examples and notices. It extracts the result and runs `mayo-robotics.exe --version` with only Windows System32 on `PATH`.
+
+Upload `build-windows-package/Mayo-Robotics-Windows-x64.zip` and its `.zip.sha256` file to the matching release. Before publishing, launch the extracted viewer and open the STEP and URDF examples in `examples/`. Check the runtime pin, version check and [library notices](windows-runtime/Sources.txt) when changing dependencies.
+
 ## Viewer integration tests
 
 For a local test build, run the following from the repository root. Use a desktop session with a working OpenGL driver. Qt creates a hidden window and dispatches input events to the real 3D view. Run the same release configuration with the same dependencies and make its DLLs and plugins available before running CTest.
