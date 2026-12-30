@@ -69,21 +69,21 @@ IssueScreenshotButton::IssueScreenshotButton(WidgetGuiDocument* owner, QWidget* 
     setMinimumWidth(fontMetrics().horizontalAdvance(text()) + iconSize().width() + 54);
     setAutoRaise(true);
     setFocusPolicy(Qt::NoFocus);
-    setToolTip(tr("Draw an arrow, then click to save the marked view as a PNG.\n"
-                  "Use the menu to open or change the screenshot folder."));
+    setToolTip(tr("Save numbered arrows in a PNG and comments in a matching text file.\n"
+                  "Use the menu to open or change the feedback folder."));
     setEnabled(false);
     hide();
     connect(this, &QToolButton::clicked, this, &IssueScreenshotButton::saveScreenshot);
 
     auto options = new QMenu(this);
     setMenu(options);
-    options->addAction(tr("Open screenshot folder"), this, [this] {
+    options->addAction(tr("Open feedback folder"), this, [this] {
         const auto path = folder();
         if (!QDir().mkpath(path) || !QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
             reportError(tr("Could not open %1").arg(QDir::toNativeSeparators(path)));
     });
     options->addAction(tr("Choose folder for this document…"), this, [this] {
-        const auto path = QFileDialog::getExistingDirectory(this, tr("Screenshot folder"), folder());
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Feedback folder"), folder());
         if (!path.isEmpty())
             m_customFolder = path;
     });
@@ -99,9 +99,9 @@ QString IssueScreenshotButton::folder() const
         return m_customFolder;
     const auto& path = m_owner->guiDocument()->document()->filePath();
     if (!path.empty())
-        return filepathTo<QFileInfo>(path).absoluteDir().filePath("Screenshots");
+        return filepathTo<QFileInfo>(path).absoluteDir().filePath("Feedback");
     const auto pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    return QDir(pictures.isEmpty() ? QDir::homePath() : pictures).filePath("Mayo Robotics/Screenshots");
+    return QDir(pictures.isEmpty() ? QDir::homePath() : pictures).filePath("Mayo Robotics/Feedback");
 }
 
 QString IssueScreenshotButton::fileStem() const
@@ -159,9 +159,14 @@ void IssueScreenshotButton::saveScreenshot()
     }
 
     const auto stem = fileStem();
+    const auto comments = arrows->feedbackText().toUtf8();
     for (int n = 1; ; ++n) {
         const auto suffix = n == 1 ? QString() : QStringLiteral(" (%1)").arg(n);
-        QFile file(dir.filePath(stem + suffix + ".png"));
+        const auto path = dir.filePath(stem + suffix);
+        QFile file(path + ".png");
+        QFile notes(path + ".txt");
+        if (notes.exists())
+            continue;
         // Reserve the name exclusively, including across simultaneous viewer processes.
         if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
             if (file.exists())
@@ -178,8 +183,28 @@ void IssueScreenshotButton::saveScreenshot()
             return;
         }
         file.close();
+        // No comment text reaches disk until the PNG has been written successfully.
+        // Never replace an edited text file, even if its original PNG was moved.
+        if (!notes.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            file.remove();
+            if (notes.exists())
+                continue;
+            reportError(tr("Could not create %1\n%2")
+                .arg(QDir::toNativeSeparators(notes.fileName()), notes.errorString()));
+            return;
+        }
+        if (notes.write(comments) != comments.size() || !notes.flush()) {
+            const auto reason = notes.errorString();
+            notes.remove();
+            file.remove();
+            reportError(tr("Could not save %1\n%2").arg(QDir::toNativeSeparators(notes.fileName()), reason));
+            return;
+        }
+        notes.close();
+        arrows->finishComment();
         QToolTip::showText(mapToGlobal(QPoint(0, height())),
-            tr("Saved %1").arg(QDir::toNativeSeparators(file.fileName())), this, rect(), 3500);
+            tr("Saved %1.png and %1.txt\n%2").arg(stem + suffix, QDir::toNativeSeparators(dir.absolutePath())),
+            this, rect(), 3500);
         return;
     }
 }

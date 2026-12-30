@@ -47,7 +47,7 @@ With CMake older than 3.20, run the last command from `build-check` without `--t
 
 | Test | What it checks |
 | --- | --- |
-| `robotics.visibility` | Visibility, selection, isolation, face normals, measurements, arrow numbering across documents, cancellation, undo, image export and PNG names starting with the lowest arrow number at 100% |
+| `robotics.visibility` | Visibility, selection, isolation, face normals, measurements, arrow numbering across documents, editing and discarding comments, clean PNG export and paired feedback files at 100% |
 | `robotics.measure_4k` | The same checks at 225%, including arrow placement, hole rim and axis spacing, point distances, angles, unit conversion, and restoring classic tools |
 | `robotics.arm` | Primitive geometry, continuous rotation, prismatic motion, mimic and fixed joints |
 | `robotics.step_json` | Native STEP geometry, JSON priority, occurrence IDs, rotated linear travel, invalid definitions, export, detach and reload |
@@ -72,7 +72,7 @@ The reader converts meters to millimeters and keeps angles in radians internally
 - [Joints panel and mouse controls](../src/app/robot_controls.cpp)
 - [Measurement panel, picking and dimensions](../src/app/quick_measure.cpp)
 - [Temporary numbered arrows and image overlays](../src/app/issue_arrows.cpp)
-- [One-click screenshots, project folders and isolated part names](../src/app/issue_screenshot.cpp)
+- [Paired feedback files, project folders and isolated part names](../src/app/issue_screenshot.cpp)
 - [Visibility shortcuts](../src/app/widget_gui_document.cpp)
 - [Graphics picking and visibility](../src/gui/gui_document.cpp)
 - [Integration tests](../tests/robotics)

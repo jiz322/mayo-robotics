@@ -5,6 +5,9 @@
 #include <QWidget>
 #include <vector>
 
+class QLabel;
+class QPlainTextEdit;
+
 namespace Mayo {
 
 class WidgetGuiDocument;
@@ -20,6 +23,8 @@ public:
     quint64 firstNumber() const { return m_arrows.empty() ? 0 : m_arrows.front().number; }
     quint64 lastNumber() const { return m_arrows.empty() ? 0 : m_arrows.back().number; }
     void drawOnImage(QImage& image, bool keepRatio) const;
+    QString feedbackText() const;
+    void finishComment();
 
 signals:
     void closeRequested();
@@ -29,6 +34,7 @@ private:
     struct Arrow {
         QLineF line;
         quint64 number;
+        QString comment;
     };
     bool eventFilter(QObject* target, QEvent* event) override;
     void paintEvent(QPaintEvent*) override;
@@ -38,8 +44,15 @@ private:
     void undo();
     void clear();
     void showMenu(const QPoint& pos);
+    int badgeAt(const QPoint& pos) const;
+    void editComment(int index);
+    void positionEditor();
 
     WidgetGuiDocument* m_owner;
+    QWidget* m_editor;
+    QLabel* m_heading;
+    QPlainTextEdit* m_comment;
+    int m_editIndex = -1;
     bool m_active = false;
     bool m_dragging = false;
     QLineF m_drag;

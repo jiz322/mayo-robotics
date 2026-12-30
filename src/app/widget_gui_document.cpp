@@ -120,7 +120,8 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     });
 
     m_btnIssueArrows = this->createViewBtn(widgetBtnsContents, Theme::Icon::IssueArrow,
-        tr("Issue arrows (A)\nDrag toward an issue. Arrows stay fixed on screen.\n"
+        tr("Issue arrows (A)\nDrag toward an issue. Click its number to edit the comment.\n"
+           "Only Screenshot saves comments. Enter finishes editing.\n"
            "Backspace removes the last arrow. Esc clears all.\n"
            "Leaving the mode clears arrows. Numbers continue until restart."));
     m_btnIssueArrows->setObjectName("issueArrows");

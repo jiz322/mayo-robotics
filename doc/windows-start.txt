@@ -23,12 +23,18 @@ and press F to fit. Press Tab over a part to hide it, Shift+Tab to restore
 it, or M to measure. Reset pose returns the model to its starting position.
 Motion is a preview. The viewer does not check for collisions.
 
-To mark issues for a screenshot, frame the view and press A. Drag from
-each number's location toward the issue. Click Screenshot to save a PNG
-in the Screenshots folder beside the project. Use the small menu arrow
-to open or change the folder. With arrows 3 and 4, indexer.step saves as
-3_indexer.png or 3_indexer_Cap.png if you isolated Cap with I. Repeated
-captures add (2), (3) and so on. The arrows stay fixed on screen.
+To mark issues, frame the view and press A. Drag toward an issue, type a
+comment and press Enter or click Done. Shift+Enter adds a new line. Click
+the number to edit a comment or right-click and choose Edit comment.
+
+Only Screenshot saves comments. It writes a PNG with numbered arrows
+and a separate UTF-8 text file with the matching numbers and comments.
+Both go in Feedback beside the project. Use the small menu arrow to open
+or change the folder. With arrows 3 and 4, indexer.step saves as
+3_indexer.png and 3_indexer.txt. Isolate Cap with I to include _Cap in
+both names. Repeated captures add (2), (3) and so on to both files.
+
+The arrows stay fixed on screen. Clearing them discards unsaved edits.
 Backspace removes the last arrow. Esc clears the arrows. A exits and
 clears the view. Numbers continue across files until you restart the app.
 

@@ -5,6 +5,7 @@
 #include "dialog_save_image_view.h"
 #include "../qtcommon/filepath_conv.h"
 #include <QTemporaryDir>
+#include <QPlainTextEdit>
 #include <QToolButton>
 #include <TDataStd_Name.hxx>
 #include <Image_PixMap.hxx>
@@ -299,6 +300,24 @@ static int visibilityTest(MainWindow& mw)
         auto screenshot = w->findChild<QToolButton*>("issueScreenshot");
         check(screenshot && screenshot->isVisible() && !screenshot->isEnabled(),
             "Screenshot appears in arrow mode and needs a completed arrow");
+        auto editor = w->findChild<QPlainTextEdit*>("issueComment");
+        check(editor && !editor->isVisible(), "Editor stays hidden until an arrow is placed");
+        auto type = [&](int code, QString text, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+            QKeyEvent press(QEvent::KeyPress, code, mods, text);
+            QCoreApplication::sendEvent(editor, &press);
+            QKeyEvent release(QEvent::KeyRelease, code, mods, text);
+            QCoreApplication::sendEvent(editor, &release);
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        };
+        QTemporaryDir project(QDir::current().filePath("feedback-XXXXXX"));
+        check(project.isValid(), "Temporary feedback project");
+        const auto sourcePath = d->filePath();
+        d->setFilePath(filepathFrom(project.filePath("arm.rev2.step")));
+        QDir shots(project.filePath("Feedback"));
+        auto notes = [&](const QString& name) {
+            QFile text(shots.filePath(name + ".txt"));
+            return text.open(QIODevice::ReadOnly) ? QString::fromUtf8(text.readAll()) : QString();
+        };
         draw(tail, tail);
         draw(tail, QPoint(-10, 50));
         draw(tail, tip, true);
@@ -311,10 +330,33 @@ static int visibilityTest(MainWindow& mw)
         draw(tail, tip);
         check(arrows->count() == 1 && arrows->lastNumber() == 1 && shaftColor() != beforeArrow,
             "First completed arrow draws over the view with number 1");
+        check(editor->isVisible() && editor->hasFocus() && editor->toPlainText().isEmpty(),
+            "New arrow automatically focuses an empty editable comment");
+        type(Qt::Key_A, "a");
+        type(Qt::Key_M, "m");
+        type(Qt::Key_I, "i");
+        type(Qt::Key_F, "f");
+        type(Qt::Key_Backspace, {});
+        check(editor->toPlainText() == "ami" && arrowButton->isChecked() && arrows->count() == 1,
+            "Typing and backspace edit text without invoking model shortcuts");
+        editor->setPlainText("Check clearance");
+        type(Qt::Key_Return, "\r");
+        check(!editor->isVisible() && view->hasFocus() && !shots.exists(),
+            "Enter returns focus to the model without creating a folder or collecting text");
         point(88, 8, 8);
         draw(testViewPosition + QPoint(testViewPosition.x() < 150 ? 112 : -112, 88), testViewPosition);
         check(arrows->count() == 2 && arrows->lastNumber() == 2 && sel->isSelected(ApplicationItem({ d, first })),
             "Second arrow increments the number without changing the selection");
+        check(editor->isVisible() && editor->toPlainText().isEmpty(), "Second comment starts empty");
+        const QString secondNote = QStringLiteral("Move 2 mm \u2192 \u5de6");
+        editor->setPlainText(secondNote);
+        type(Qt::Key_Return, "\r");
+        draw(tail, tail);
+        check(editor->isVisible() && editor->toPlainText() == "Check clearance" && arrows->lastNumber() == 2,
+            "Clicking the first number reopens its comment without consuming an index");
+        type(Qt::Key_Return, "\r", Qt::ShiftModifier);
+        editor->insertPlainText("at full extension");
+        check(editor->toPlainText() == "Check clearance\nat full extension", "Shift+Enter adds a line");
         mw.grab().save("issue-arrows.png");
         QSize exportSize;
         {
@@ -327,25 +369,34 @@ static int visibilityTest(MainWindow& mw)
                 "Save View to Image includes the arrow in the same position");
             image.save("issue-export.png");
         }
-        QTemporaryDir project(QDir::current().filePath("shots-XXXXXX"));
-        check(project.isValid() && screenshot->isEnabled(), "Screenshot enabled after drawing");
-        const auto sourcePath = d->filePath();
-        d->setFilePath(filepathFrom(project.filePath("arm.rev2.step")));
-        QDir shots(project.filePath("Screenshots"));
+        check(screenshot->isEnabled() && !shots.exists(), "Image preview and editing do not collect comments");
         screenshot->click();
+        const auto firstNotes = "1. Check clearance\n   at full extension\n2. " + secondNote + "\n";
+        check(notes("1_arm.rev2") == firstNotes && !QDir(project.filePath("Screenshots")).exists(),
+            "Screenshot stores current UTF-8 comments by index in Feedback only");
         const QImage saved(shots.filePath("1_arm.rev2.png"));
         check(!saved.isNull() && saved.size() == exportSize,
             "Full resolution PNG starts with the lowest index and ignores ordinary selection");
         check(saved.pixelColor(((tail + tip) / 2) * view->devicePixelRatioF()) == shaftColor(),
             "The saved PNG includes the same arrow as the screen");
+        draw(tail, tail);
+        editor->setPlainText("Updated");
+        type(Qt::Key_Return, "\r");
+        check(notes("1_arm.rev2") == firstNotes, "Editing an existing comment leaves disk unchanged");
         screenshot->click();
         check(shots.exists("1_arm.rev2 (2).png") && shots.exists("1_arm.rev2.png"),
             "A repeat capture preserves the original");
+        check(notes("1_arm.rev2 (2)") == "1. Updated\n2. " + secondNote + "\n"
+                && notes("1_arm.rev2") == firstNotes,
+            "A repeat capture keeps its own matching comment snapshot");
+        check(saved == QImage(shots.filePath("1_arm.rev2 (2).png")) && saved.textKeys().isEmpty(),
+            "Changing the comment and closing the editor leaves every PNG pixel and metadata text-free");
         TDataStd_Name::Set(part, TCollection_ExtendedString("Left/hinge:2"));
         key(Qt::Key_I);
         sel->clear();
         screenshot->click();
-        check(count() == 1 && shots.exists("1_arm.rev2_Left_hinge_2.png"),
+        check(count() == 1 && shots.exists("1_arm.rev2_Left_hinge_2.png")
+                && notes("1_arm.rev2_Left_hinge_2") == notes("1_arm.rev2 (2)"),
             "Isolation survives deselection and unsafe part-name characters are replaced");
         all();
         screenshot->click();
@@ -353,6 +404,14 @@ static int visibilityTest(MainWindow& mw)
             "Show all drops the part name and screenshots leave arrow numbers unchanged");
         key(Qt::Key_Backspace);
         check(arrows->count() == 1 && arrows->lastNumber() == 1, "Backspace removes only the last arrow");
+        QFile reserved(shots.filePath("1_arm.rev2 (4).txt"));
+        check(reserved.open(QIODevice::WriteOnly | QIODevice::NewOnly), "Reserve an existing feedback filename");
+        reserved.write("User edits");
+        reserved.close();
+        screenshot->click();
+        check(notes("1_arm.rev2 (4)") == "User edits" && !shots.exists("1_arm.rev2 (4).png")
+                && shots.exists("1_arm.rev2 (5).png") && notes("1_arm.rev2 (5)") == "1. Updated\n",
+            "An existing text file reserves the pair and an undone comment is excluded");
         cycle();
         check(pages->currentDocumentIndex() == 1, "Ctrl+Tab switches documents");
         auto extraWidget = pages->currentWidgetGuiDocument();
@@ -369,6 +428,7 @@ static int visibilityTest(MainWindow& mw)
         check(arrows->count() == 1 && arrows->lastNumber() == 1, "Each document keeps its own arrows");
         key(Qt::Key_Escape);
         check(arrowButton->isChecked() && arrows->count() == 0, "Esc clears arrows");
+        check(!editor->isVisible() && editor->toPlainText().isEmpty(), "Clear discards the editor contents");
         check(!screenshot->isEnabled(), "Clearing arrows disables capture");
         key(Qt::Key_Escape);
         check(!arrowButton->isChecked(), "Esc exits empty arrow mode");
@@ -377,12 +437,16 @@ static int visibilityTest(MainWindow& mw)
         draw(tail, tip);
         check(arrows->lastNumber() == 4, "Closing a document and clearing arrows preserve the counter");
         screenshot->click();
-        check(shots.exists("4_arm.rev2.png"), "Next capture starts at the new lowest arrow after clearing");
+        check(shots.exists("4_arm.rev2.png") && notes("4_arm.rev2") == "4. \n",
+            "Next capture keeps an empty comment paired with the new index after clearing");
         key(Qt::Key_A);
         check(!arrowButton->isChecked() && arrows->count() == 0, "A exits and clears arrows");
         key(Qt::Key_A);
         draw(tail, tip);
         check(arrows->lastNumber() == 5, "Reopening arrow mode continues numbering");
+        const auto beforeDiscard = shots.entryList(QDir::Files);
+        editor->setPlainText("Never collect this draft");
+        type(Qt::Key_Return, "\r");
         sel->clear();
         TopoDS_Shape plate = BRepPrimAPI_MakeBox(gp_Pnt(24, -42, 0), 72., 28., 6.).Shape();
         for (double x : { 42., 72. }) {
@@ -398,9 +462,13 @@ static int visibilityTest(MainWindow& mw)
         auto panel = w->findChild<QWidget*>("quickMeasure");
         check(panel && panel->isVisible(), "M opens Measure");
         check(!arrowButton->isChecked() && arrows->count() == 0, "Measure exits arrow mode and clears arrows");
+        check(shots.entryList(QDir::Files) == beforeDiscard && !editor->isVisible(),
+            "Leaving arrow mode without Screenshot stores nothing");
         key(Qt::Key_A);
         draw(tail, tip);
         check(!panel->isVisible() && arrows->lastNumber() == 6, "Arrow mode closes Measure and keeps numbering");
+        editor->setPlainText("Discard on undo");
+        type(Qt::Key_Return, "\r");
         key(Qt::Key_Z, Qt::ControlModifier);
         check(arrows->count() == 0, "Ctrl+Z removes the last arrow");
         for (int i = 0; i < 4; ++i)
@@ -408,7 +476,9 @@ static int visibilityTest(MainWindow& mw)
         check(arrows->lastNumber() == 10, "Short edge drags reach double digits without reusing a number");
         mw.grab().save("issue-edges.png");
         screenshot->click();
-        check(shots.exists("7_arm.rev2.png"), "Arrows 7 through 10 use the lowest numeric prefix");
+        check(shots.exists("7_arm.rev2.png") && notes("7_arm.rev2") == "7. \n8. \n9. \n10. \n"
+                && !shots.exists("6_arm.rev2.txt") && !shots.exists("5_arm.rev2.txt"),
+            "Arrows 7 through 10 omit all discarded and undone comments");
         key(Qt::Key_Escape);
         draw(tail, tip);
         screenshot->click();

@@ -24,9 +24,11 @@ The ZIP includes the viewer, runtime libraries, plugins and three examples. No i
 
 **Mark issues for a screenshot.** Frame the view, press **A** or click the numbered arrow beside the ruler, then drag from where you want the number to the issue. Repeat to mark more issues. Arrows stay fixed on screen as you move the model. They never change the model or its files.
 
-**Save the marked view.** Click **Screenshot** beside the arrow tool to save a full-resolution PNG directly to the `Screenshots` folder beside the model. The image includes the model and numbered arrows without the toolbars. Use the small arrow on the button to open the folder, choose a different one for the open document, or restore the default. Documents without a file use `Pictures/Mayo Robotics/Screenshots`. For a preview, clipboard copy or custom image size, use **Tools → Save View to Image**.
+**Add feedback (robot.7).** Each new arrow opens a comment box. Type your comment and press **Enter** or click **Done** to return to the view. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap. Comments stay in memory until you click **Screenshot**. Removing an arrow, clearing the view or leaving arrow mode discards any unsaved edits.
 
-**Sort screenshots by issue.** The filename starts with the smallest arrow number still on screen, followed by the project name and any isolated part names. With arrows 3 and 4 on `indexer.step`, the image is `3_indexer.png`. Isolate **Cap** with **I** and it becomes `3_indexer_Cap.png`. A repeat capture saves `3_indexer_Cap (2).png`. Saving keeps the arrows and their numbers.
+**Save the marked view.** Click **Screenshot** to create a pair of files in `Feedback` beside the project. The PNG shows the model and numbered arrows. The matching UTF-8 text file lists each arrow number and its current comment, including edits in the open box. Comments never appear in the PNG. Use the small arrow on the button to open the folder, choose a different one for the open document, or restore the default. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
+
+**Sort feedback by issue.** Both filenames start with the smallest arrow number still on screen, followed by the project name and any isolated part names. With arrows 3 and 4 on `indexer.step`, you get `3_indexer.png` and `3_indexer.txt`. Isolate **Cap** with **I** to include `_Cap` in both names. Each repeat capture adds the same suffix, such as ` (2)`, to both files and preserves earlier feedback.
 
 ![The Screenshot button beside the active arrow tool and three numbered arrows on the indexing arm](doc/issue-arrows.png)
 
@@ -72,7 +74,9 @@ After zooming at the pointer or panning, the view still rotates about the center
 | Ctrl + Tab | Cycle documents in the same window |
 | A / numbered arrow icon | Enter or leave issue arrow mode |
 | Left drag in arrow mode | Place the number at the start and point to the release position |
-| Screenshot in arrow mode | Save the marked view as a PNG after drawing at least one arrow |
+| Click an arrow number | Edit that arrow’s comment |
+| Enter / Shift + Enter in a comment | Finish editing / insert a new line |
+| Screenshot in arrow mode | Save a PNG and a matching numbered text file in Feedback |
 | Backspace / Ctrl + Z in arrow mode | Remove the last arrow without reusing its number |
 | Esc in arrow mode | Cancel the current drag, clear completed arrows, or exit when empty |
 | M / ruler icon | Open or close Measure |

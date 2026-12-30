@@ -6,11 +6,16 @@
 #include "../gui/gui_document.h"
 
 #include <QApplication>
+#include <QBoxLayout>
+#include <QFrame>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPlainTextEdit>
+#include <QPushButton>
 
 namespace Mayo {
 namespace {
@@ -85,6 +90,123 @@ IssueArrows::IssueArrows(WidgetGuiDocument* owner)
     labelFont.setPixelSize(16);
     setFont(labelFont);
     hide();
+
+    // A sibling of the mouse-transparent overlay, never part of the rendered image.
+    m_editor = new QFrame(parentWidget());
+    m_editor->hide();
+    m_editor->setObjectName("issueEditor");
+    m_editor->setAttribute(Qt::WA_NoMousePropagation);
+    m_editor->setCursor(Qt::ArrowCursor);
+    m_editor->setStyleSheet(
+        "#issueEditor{background:palette(window);border:1px solid #89939c;border-radius:6px;}"
+        "#issueEditor QLabel{font:600 14px 'Segoe UI';}"
+        "#issueEditor QPushButton{font:13px 'Segoe UI';padding:3px 12px;}"
+        "#issueEditor QPlainTextEdit{font:14px 'Segoe UI';padding:3px;}");
+    auto layout = new QVBoxLayout(m_editor);
+    layout->setContentsMargins(10, 8, 10, 10);
+    layout->setSpacing(6);
+    auto header = new QHBoxLayout;
+    m_heading = new QLabel;
+    header->addWidget(m_heading, 1);
+    auto done = new QPushButton(tr("Done"));
+    done->setFocusPolicy(Qt::NoFocus);
+    done->setToolTip(tr("Finish editing (Enter). Only Screenshot saves comments to disk."));
+    connect(done, &QPushButton::clicked, this, &IssueArrows::finishComment);
+    header->addWidget(done);
+    layout->addLayout(header);
+    m_comment = new QPlainTextEdit;
+    m_comment->setObjectName("issueComment");
+    m_comment->setPlaceholderText(tr("Add a comment…"));
+    m_comment->setToolTip(tr("Enter to finish, Shift+Enter for a new line. Click the arrow number to edit."));
+    m_comment->installEventFilter(this);
+    layout->addWidget(m_comment);
+    connect(m_comment, &QPlainTextEdit::textChanged, this, [this] {
+        if (m_editIndex >= 0)
+            m_arrows[m_editIndex].comment = m_comment->toPlainText();
+    });
+}
+
+int IssueArrows::badgeAt(const QPoint& pos) const
+{
+    for (int i = count() - 1; i >= 0; --i) {
+        const auto& arrow = m_arrows[i];
+        if (shapeFor(arrow.line, arrow.number, size(), font()).badge.contains(pos))
+            return i;
+    }
+    return -1;
+}
+
+void IssueArrows::editComment(int index)
+{
+    if (index < 0 || index >= count())
+        return;
+    finishComment();
+    const auto& arrow = m_arrows[index];
+    m_heading->setText(tr("Arrow %1").arg(arrow.number));
+    m_comment->setAccessibleName(tr("Comment for arrow %1").arg(arrow.number));
+    m_comment->setPlainText(arrow.comment);
+    m_comment->moveCursor(QTextCursor::End);
+    m_editIndex = index;
+    positionEditor();
+    m_editor->show();
+    m_editor->raise();
+    m_comment->setFocus(Qt::MouseFocusReason);
+}
+
+void IssueArrows::positionEditor()
+{
+    if (m_editIndex < 0)
+        return;
+    const auto& arrow = m_arrows[m_editIndex];
+    const auto badge = shapeFor(arrow.line, arrow.number, size(), font()).badge.toAlignedRect();
+    // Try both sides of the number and both vertical positions, away from the tip.
+    const int w = qMin(286, width());
+    const int h = qMin(126, height());
+    const QPoint center = badge.center();
+    const QPoint choices[] = {
+        {badge.right() + 10, center.y() - 22}, {badge.left() - w - 10, center.y() - 22},
+        {center.x() - w / 2, badge.bottom() + 10}, {center.x() - w / 2, badge.top() - h - 10}
+    };
+    QRect best;
+    int bestScore = -1;
+    for (auto pos : choices) {
+        pos.setX(qBound(0, pos.x(), width() - w));
+        pos.setY(qBound(qMin(58, height() - h), pos.y(), height() - h));
+        const QRect candidate(pos, QSize(w, h));
+        int score = candidate.intersects(badge) ? 100 : 0;
+        for (const auto& other : m_arrows) {
+            score += 4 * candidate.contains(other.line.p2().toPoint());
+            score += 2 * candidate.contains(other.line.p1().toPoint());
+            score += candidate.contains(other.line.pointAt(.5).toPoint());
+        }
+        if (bestScore < 0 || score < bestScore) {
+            best = candidate;
+            bestScore = score;
+        }
+    }
+    m_editor->setGeometry(best);
+}
+
+void IssueArrows::finishComment()
+{
+    if (m_editIndex < 0)
+        return;
+    m_editIndex = -1;
+    if (m_comment->hasFocus())
+        parentWidget()->setFocus();
+    m_editor->hide();
+    m_comment->clear();
+}
+
+QString IssueArrows::feedbackText() const
+{
+    QString result;
+    for (const auto& arrow : m_arrows) {
+        QString comment = arrow.comment;
+        comment.replace("\n", "\n   ");
+        result += QString::number(arrow.number) + ". " + comment + "\n";
+    }
+    return result;
 }
 
 void IssueArrows::setActive(bool on)
@@ -125,6 +247,7 @@ void IssueArrows::cancelDrag()
 void IssueArrows::undo()
 {
     if (!m_dragging && !m_arrows.empty()) {
+        finishComment();
         m_arrows.pop_back();
         if (m_arrows.empty())
             emit hasArrowsChanged(false);
@@ -134,6 +257,7 @@ void IssueArrows::undo()
 
 void IssueArrows::clear()
 {
+    finishComment();
     if (!m_arrows.empty()) {
         m_arrows.clear();
         emit hasArrowsChanged(false);
@@ -146,6 +270,10 @@ void IssueArrows::showMenu(const QPoint& pos)
     auto menu = new QMenu(parentWidget());
     menu->setAttribute(Qt::WA_DeleteOnClose);
     if (!m_arrows.empty()) {
+        // This also makes overlapping badges individually accessible.
+        auto edit = menu->addMenu(tr("Edit comment"));
+        for (int i = 0; i < count(); ++i)
+            edit->addAction(tr("Arrow %1").arg(m_arrows[i].number), this, [this, i] { editComment(i); });
         menu->addAction(tr("Remove arrow %1\tBackspace").arg(lastNumber()), this, &IssueArrows::undo);
         menu->addAction(tr("Clear arrows\tEsc"), this, &IssueArrows::clear);
         menu->addSeparator();
@@ -156,11 +284,31 @@ void IssueArrows::showMenu(const QPoint& pos)
 
 bool IssueArrows::eventFilter(QObject* target, QEvent* event)
 {
+    if (target == m_comment && m_editIndex >= 0) {
+        if (event->type() == QEvent::ShortcutOverride) {
+            // Letters such as A, M and F are text while the editor has focus.
+            const auto key = static_cast<QKeyEvent*>(event);
+            if (!(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+                event->accept();
+                return true;
+            }
+        }
+        if (event->type() == QEvent::KeyPress) {
+            const auto key = static_cast<QKeyEvent*>(event);
+            if (key->key() == Qt::Key_Escape || ((key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)
+                                                && !(key->modifiers() & Qt::ShiftModifier))) {
+                finishComment();
+                return true;
+            }
+        }
+        return false;
+    }
     if (target != parentWidget())
         return false;
     switch (event->type()) {
     case QEvent::Resize:
         setGeometry(parentWidget()->rect());
+        positionEditor();
         cancelDrag();
         break;
     case QEvent::Hide:
@@ -172,6 +320,8 @@ bool IssueArrows::eventFilter(QObject* target, QEvent* event)
     case QEvent::MouseButtonRelease: {
         auto mouse = static_cast<QMouseEvent*>(event);
         const bool release = event->type() == QEvent::MouseButtonRelease;
+        if (!release)
+            finishComment();
         if (mouse->button() == Qt::RightButton) {
             if (release && !m_dragging)
                 showMenu(mouse->pos());
@@ -181,12 +331,19 @@ bool IssueArrows::eventFilter(QObject* target, QEvent* event)
             return m_dragging;
         if (release) {
             m_drag.setP2(mouse->pos());
+            int edit = -1;
             if (validDrag()) {
-                m_arrows.push_back({m_drag, nextIssueNumber++});
+                m_arrows.push_back({m_drag, nextIssueNumber++, {}});
+                edit = count() - 1;
                 if (m_arrows.size() == 1)
                     emit hasArrowsChanged(true);
             }
+            else if (m_dragging && m_drag.length() < QApplication::startDragDistance()) {
+                edit = badgeAt(mouse->pos());
+            }
             cancelDrag();
+            if (edit >= 0)
+                editComment(edit);
         }
         else if (mouse->buttons() == Qt::LeftButton) {
             parentWidget()->setFocus(Qt::MouseFocusReason);
@@ -204,8 +361,10 @@ bool IssueArrows::eventFilter(QObject* target, QEvent* event)
         else if (mouse->buttons() & Qt::MiddleButton) {
             return false;
         }
-        else if (parentWidget()->cursor().shape() != Qt::CrossCursor) {
-            parentWidget()->setCursor(Qt::CrossCursor);
+        else {
+            const auto cursor = badgeAt(mouse->pos()) >= 0 ? Qt::PointingHandCursor : Qt::CrossCursor;
+            if (parentWidget()->cursor().shape() != cursor)
+                parentWidget()->setCursor(cursor);
         }
         return true;
     }
