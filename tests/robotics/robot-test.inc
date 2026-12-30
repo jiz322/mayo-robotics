@@ -7,6 +7,7 @@
 #include "visibility-test.inc"
 #include "widget_gui_document.h"
 #include "widget_occ_view_controller.h"
+#include "issue_arrows.h"
 #include <QToolButton>
 #include <QPushButton>
 #include <QDoubleSpinBox>
@@ -279,6 +280,15 @@ static int checkRobot(MainWindow& mw)
         out << "drag " << a.x() << "," << a.y() << "\n";
         check(a.x() >= 0, "Found draggable rendered link");
         auto hit = at(a);
+        auto arrowButton = w->findChild<ButtonFlat*>("issueArrows");
+        check(arrowButton && !arrowButton->icon().isNull(), "Issue arrow tool available");
+        arrowButton->setChecked(true);
+        const double initialJoint = r.joints[testId].q;
+        swipe(Qt::LeftButton, a, a + QPoint(34, -8));
+        check(w->issueArrows() && w->issueArrows()->lastNumber() == 1
+                && r.joints[testId].q == initialJoint && consistent(),
+            "Drawing over an articulated part leaves the joint in place");
+        arrowButton->setChecked(false);
         swipe(Qt::LeftButton, a, a);
         check(g->guiApplication()->selectionModel()->isSelected(ApplicationItem({ d, hit })),
             "Left click selects");

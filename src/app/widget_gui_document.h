@@ -22,6 +22,8 @@ namespace Mayo {
 class ButtonFlat;
 class GuiDocument;
 class IWidgetOccView;
+class IssueArrows;
+class IssueScreenshotButton;
 class WidgetClipPlanes;
 class WidgetExplodeAssembly;
 class WidgetGrid;
@@ -38,6 +40,10 @@ public:
     GuiDocument* guiDocument() const { return m_guiDoc; }
     WidgetOccViewController* controller() const { return m_controller; }
     IWidgetOccView* view() const { return m_qtOccView; }
+    IssueArrows* issueArrows() const { return m_issueArrows; }
+    const std::vector<TreeNodeId>& isolatedNodes() const { return m_isolatedNodes; }
+    void showAllItems();
+    void isolateSelection();
 
     Document::Identifier documentIdentifier() const;
 
@@ -55,6 +61,7 @@ private:
     void toggleWidgetClipPlanes(bool on);
     void toggleWidgetExplode(bool on);
     void toggleWidgetMeasure(bool on);
+    void toggleIssueArrows(bool on);
     void toggleClassicMeasure(bool on);
     void exclusiveButtonCheck(const ButtonFlat* btn);
 
@@ -62,8 +69,6 @@ private:
     void createMenuItemVisibility(QWidget* container);
     void flashVisibilityChange(TreeNodeId id, bool show);
     void clearVisibilityFlash();
-    void showAllItems();
-    void isolateSelection();
     std::vector<TreeNodeId> selectedNodes() const;
     QRect viewControlsRect() const;
     void layoutViewControls();
@@ -83,6 +88,9 @@ private:
     WidgetGrid* m_widgetGrid = nullptr;
     WidgetMeasure* m_widgetMeasure = nullptr;
     QuickMeasure* m_quickMeasure = nullptr;
+    IssueArrows* m_issueArrows = nullptr;
+    IssueScreenshotButton* m_btnScreenshot = nullptr;
+    std::vector<TreeNodeId> m_isolatedNodes;
     QTimer m_visibilityTimer;
     std::vector<OccHandle<Graphic3d_Structure>> m_visibilityFlash;
     QRect m_rectControls;
@@ -92,6 +100,7 @@ private:
     ButtonFlat* m_btnEditClipping = nullptr;
     ButtonFlat* m_btnExplode = nullptr;
     ButtonFlat* m_btnMeasure = nullptr;
+    ButtonFlat* m_btnIssueArrows = nullptr;
 };
 
 } // namespace Mayo

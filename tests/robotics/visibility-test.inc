@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "widget_gui_document.h"
 #include "widget_main_control.h"
+#include "issue_arrows.h"
+#include "dialog_save_image_view.h"
+#include "../qtcommon/filepath_conv.h"
+#include <QTemporaryDir>
+#include <QToolButton>
+#include <TDataStd_Name.hxx>
+#include <Image_PixMap.hxx>
 #include "../base/application.h"
 #include <QKeyEvent>
 #include <QEventLoop>
@@ -265,11 +272,117 @@ static int visibilityTest(MainWindow& mw)
             QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         };
         pages->setCurrentDocumentIndex(0);
+        view->setFocus();
+        sel->clear();
+        sel->add(ApplicationItem({ d, first }));
+        key(Qt::Key_5, Qt::ControlModifier);
+        point(50, 8, 28);
+        const QPoint tip = testViewPosition;
+        const QPoint tail = tip + QPoint(-112, -88);
+        auto draw = [&](QPoint from, QPoint to, bool cancel = false) {
+            auto target = pages->currentWidgetGuiDocument()->view()->widget();
+            for (auto t : { QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease }) {
+                auto pos = t == QEvent::MouseButtonPress ? from : to;
+                QMouseEvent mouse(t, pos, pos, target->mapToGlobal(pos),
+                    t == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                    t == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(target, &mouse);
+                if (cancel && t == QEvent::MouseMove)
+                    key(Qt::Key_Escape);
+            }
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        };
+        key(Qt::Key_A);
+        auto arrowButton = w->findChild<ButtonFlat*>("issueArrows");
+        auto arrows = w->findChild<IssueArrows*>();
+        check(arrowButton && arrowButton->isChecked() && arrows, "A enables issue arrows");
+        auto screenshot = w->findChild<QToolButton*>("issueScreenshot");
+        check(screenshot && screenshot->isVisible() && !screenshot->isEnabled(),
+            "Screenshot appears in arrow mode and needs a completed arrow");
+        draw(tail, tail);
+        draw(tail, QPoint(-10, 50));
+        draw(tail, tip, true);
+        check(arrowButton->isChecked() && arrows->count() == 0, "Click, outside release and Esc discard previews");
+        auto shaftColor = [&] {
+            const auto frame = w->grab().toImage();
+            return frame.pixelColor(view->mapTo(w, (tail + tip) / 2) * frame.devicePixelRatio());
+        };
+        const auto beforeArrow = shaftColor();
+        draw(tail, tip);
+        check(arrows->count() == 1 && arrows->lastNumber() == 1 && shaftColor() != beforeArrow,
+            "First completed arrow draws over the view with number 1");
+        point(88, 8, 8);
+        draw(testViewPosition + QPoint(testViewPosition.x() < 150 ? 112 : -112, 88), testViewPosition);
+        check(arrows->count() == 2 && arrows->lastNumber() == 2 && sel->isSelected(ApplicationItem({ d, first })),
+            "Second arrow increments the number without changing the selection");
+        mw.grab().save("issue-arrows.png");
+        QSize exportSize;
+        {
+            DialogSaveImageView dialog(v, &mw, arrows);
+            Image_PixMap storage;
+            const QImage image = dialog.createImageView(storage);
+            exportSize = image.size();
+            const QPoint mid = ((tail + tip) / 2) * view->devicePixelRatioF();
+            check(!image.isNull() && image.pixelColor(mid) == shaftColor(),
+                "Save View to Image includes the arrow in the same position");
+            image.save("issue-export.png");
+        }
+        QTemporaryDir project(QDir::current().filePath("shots-XXXXXX"));
+        check(project.isValid() && screenshot->isEnabled(), "Screenshot enabled after drawing");
+        const auto sourcePath = d->filePath();
+        d->setFilePath(filepathFrom(project.filePath("arm.rev2.step")));
+        QDir shots(project.filePath("Screenshots"));
+        screenshot->click();
+        const QImage saved(shots.filePath("1_arm.rev2.png"));
+        check(!saved.isNull() && saved.size() == exportSize,
+            "Full resolution PNG starts with the lowest index and ignores ordinary selection");
+        check(saved.pixelColor(((tail + tip) / 2) * view->devicePixelRatioF()) == shaftColor(),
+            "The saved PNG includes the same arrow as the screen");
+        screenshot->click();
+        check(shots.exists("1_arm.rev2 (2).png") && shots.exists("1_arm.rev2.png"),
+            "A repeat capture preserves the original");
+        TDataStd_Name::Set(part, TCollection_ExtendedString("Left/hinge:2"));
+        key(Qt::Key_I);
+        sel->clear();
+        screenshot->click();
+        check(count() == 1 && shots.exists("1_arm.rev2_Left_hinge_2.png"),
+            "Isolation survives deselection and unsafe part-name characters are replaced");
+        all();
+        screenshot->click();
+        check(shots.exists("1_arm.rev2 (3).png") && arrows->count() == 2 && arrows->lastNumber() == 2,
+            "Show all drops the part name and screenshots leave arrow numbers unchanged");
+        key(Qt::Key_Backspace);
+        check(arrows->count() == 1 && arrows->lastNumber() == 1, "Backspace removes only the last arrow");
         cycle();
         check(pages->currentDocumentIndex() == 1, "Ctrl+Tab switches documents");
+        auto extraWidget = pages->currentWidgetGuiDocument();
+        auto extraButton = extraWidget->findChild<ButtonFlat*>("issueArrows");
+        check(extraButton && !extraButton->isChecked(), "Arrow mode is local to the document");
+        extraButton->setChecked(true);
+        draw(tail, tip);
+        auto extraArrows = extraWidget->findChild<IssueArrows*>();
+        check(extraArrows && extraArrows->count() == 1 && extraArrows->lastNumber() == 3,
+            "New document shares the counter without reusing the removed number");
         cycle();
         check(pages->currentDocumentIndex() == 0, "Ctrl+Tab wraps around");
         app->closeDocument(extraDoc);
+        check(arrows->count() == 1 && arrows->lastNumber() == 1, "Each document keeps its own arrows");
+        key(Qt::Key_Escape);
+        check(arrowButton->isChecked() && arrows->count() == 0, "Esc clears arrows");
+        check(!screenshot->isEnabled(), "Clearing arrows disables capture");
+        key(Qt::Key_Escape);
+        check(!arrowButton->isChecked(), "Esc exits empty arrow mode");
+        check(!screenshot->isVisible(), "Screenshot is hidden outside arrow mode");
+        key(Qt::Key_A);
+        draw(tail, tip);
+        check(arrows->lastNumber() == 4, "Closing a document and clearing arrows preserve the counter");
+        screenshot->click();
+        check(shots.exists("4_arm.rev2.png"), "Next capture starts at the new lowest arrow after clearing");
+        key(Qt::Key_A);
+        check(!arrowButton->isChecked() && arrows->count() == 0, "A exits and clears arrows");
+        key(Qt::Key_A);
+        draw(tail, tip);
+        check(arrows->lastNumber() == 5, "Reopening arrow mode continues numbering");
         sel->clear();
         TopoDS_Shape plate = BRepPrimAPI_MakeBox(gp_Pnt(24, -42, 0), 72., 28., 6.).Shape();
         for (double x : { 42., 72. }) {
@@ -284,6 +397,24 @@ static int visibilityTest(MainWindow& mw)
         key(Qt::Key_M);
         auto panel = w->findChild<QWidget*>("quickMeasure");
         check(panel && panel->isVisible(), "M opens Measure");
+        check(!arrowButton->isChecked() && arrows->count() == 0, "Measure exits arrow mode and clears arrows");
+        key(Qt::Key_A);
+        draw(tail, tip);
+        check(!panel->isVisible() && arrows->lastNumber() == 6, "Arrow mode closes Measure and keeps numbering");
+        key(Qt::Key_Z, Qt::ControlModifier);
+        check(arrows->count() == 0, "Ctrl+Z removes the last arrow");
+        for (int i = 0; i < 4; ++i)
+            draw(QPoint(1, 140 + i * 90), QPoint(21, 140 + i * 90));
+        check(arrows->lastNumber() == 10, "Short edge drags reach double digits without reusing a number");
+        mw.grab().save("issue-edges.png");
+        screenshot->click();
+        check(shots.exists("7_arm.rev2.png"), "Arrows 7 through 10 use the lowest numeric prefix");
+        key(Qt::Key_Escape);
+        draw(tail, tip);
+        screenshot->click();
+        check(shots.exists("11_arm.rev2.png"), "Double-digit prefixes keep the full number");
+        d->setFilePath(sourcePath);
+        key(Qt::Key_M);
         auto mode = panel->findChild<QComboBox*>("measureMode");
         auto unit = panel->findChild<QComboBox*>("measureUnit");
         auto span = panel->findChild<QComboBox*>("measureSpan");

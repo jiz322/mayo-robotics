@@ -978,25 +978,9 @@ public:
                 doc->setNodeVisible(id, false);
                 owner->view()->redraw();
             });
-            add("Isolate selection\tI", [=] {
-                std::vector<TreeNodeId> ids;
-                for (auto& item : selected->selectedItems())
-                    if (item.isDocumentTreeNode() && item.document() == doc->document())
-                        ids.push_back(item.documentTreeNode().id());
-                if (ids.empty())
-                    return;
-                for (auto n : doc->document()->allEntityNodeIds())
-                    doc->setNodeVisible(n, false);
-                for (auto n : ids)
-                    doc->setNodeVisible(n, true);
-                owner->view()->redraw();
-            });
+            add("Isolate selection\tI", [this] { owner->isolateSelection(); });
         }
-        add("Show all\tCtrl+Shift+Tab", [=] {
-            for (auto id : doc->document()->allEntityNodeIds())
-                doc->setNodeVisible(id, true);
-            owner->view()->redraw();
-        });
+        add("Show all\tCtrl+Shift+Tab", [this] { owner->showAllItems(); });
         menu->addSeparator();
         add("Zoom to fit", [this] { fit(); });
         add("Isometric", [this] { doc->setViewCameraOrientation(V3d_XposYnegZpos); });

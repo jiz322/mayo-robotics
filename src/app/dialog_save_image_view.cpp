@@ -5,6 +5,7 @@
 
 #include "dialog_save_image_view.h"
 #include "ui_dialog_save_image_view.h"
+#include "issue_arrows.h"
 #include "qtwidgets_utils.h"
 #include "../graphics/graphics_utils.h"
 
@@ -18,25 +19,11 @@
 
 namespace Mayo {
 
-namespace Internal {
-
-static QImage qtImageTemp(const Image_PixMap& occImg)
-{
-    return QImage{
-        occImg.Data(),
-        int(occImg.Width()),
-        int(occImg.Height()),
-        int(occImg.SizeRowBytes()),
-        QImage::Format_RGBA8888
-    };
-}
-
-} // namespace Internal
-
-DialogSaveImageView::DialogSaveImageView(const OccHandle<V3d_View>& view, QWidget* parent)
+DialogSaveImageView::DialogSaveImageView(const OccHandle<V3d_View>& view, QWidget* parent, IssueArrows* arrows)
     : QDialog(parent),
       m_ui(new Ui_DialogSaveImageView),
-      m_view(view)
+      m_view(view),
+      m_arrows(arrows)
 {
     m_ui->setupUi(this);
 
@@ -85,12 +72,8 @@ void DialogSaveImageView::saveFile()
                     nullptr;
 
         Image_PixMap occPix;
-        bool saveOk = this->createImageView(&occPix);
-        if (saveOk) {
-            const QImage img = Internal::qtImageTemp(occPix);
-            saveOk = img.save(fileName, format);
-        }
-        if (!saveOk) {
+        const QImage img = this->createImageView(occPix);
+        if (img.isNull() || !img.save(fileName, format)) {
             QtWidgetsUtils::asyncMsgBoxCritical(this, tr("Error"), tr("Failed to save image '%1'").arg(fileName));
         }
     }
@@ -99,17 +82,16 @@ void DialogSaveImageView::saveFile()
 void DialogSaveImageView::clipboardCopy()
 {
     Image_PixMap occPix;
-    if (this->createImageView(&occPix)) {
-        const QImage img = Internal::qtImageTemp(occPix).copy();
-        QApplication::clipboard()->setImage(img, QClipboard::Clipboard);
-    }
+    const QImage img = this->createImageView(occPix);
+    if (!img.isNull())
+        QApplication::clipboard()->setImage(img.copy(), QClipboard::Clipboard);
 }
 
 void DialogSaveImageView::preview()
 {
     Image_PixMap occPix;
-    if (this->createImageView(&occPix)) {
-        const QImage img = Internal::qtImageTemp(occPix);
+    const QImage img = this->createImageView(occPix);
+    if (!img.isNull()) {
         auto label = new QLabel(this, Qt::Dialog);
         label->setPixmap(QPixmap::fromImage(img));
         label->setWindowTitle(
@@ -123,18 +105,24 @@ void DialogSaveImageView::preview()
     }
 }
 
-bool DialogSaveImageView::createImageView(Image_PixMap* img) const
+QImage DialogSaveImageView::createImageView(Image_PixMap& storage) const
 {
-    img->SetTopDown(true);
-    const bool ok =
-            m_view->ToPixMap(
-                *img,
-                m_ui->edit_Width->value(),
-                m_ui->edit_Height->value(),
-                Graphic3d_BT_RGBA,
-                m_ui->checkBox_KeepRatio->isChecked()
-        );
-    return ok;
+    return renderViewImage(m_view, storage, {m_ui->edit_Width->value(), m_ui->edit_Height->value()},
+                           m_ui->checkBox_KeepRatio->isChecked(), m_arrows);
+}
+
+QImage renderViewImage(const OccHandle<V3d_View>& view, Image_PixMap& storage, const QSize& size,
+                       bool keepRatio, const IssueArrows* arrows)
+{
+    storage.SetTopDown(true);
+    if (!view->ToPixMap(storage, size.width(), size.height(), Graphic3d_BT_RGBA, keepRatio))
+        return {};
+
+    QImage image(storage.ChangeData(), int(storage.Width()), int(storage.Height()),
+                 int(storage.SizeRowBytes()), QImage::Format_RGBA8888);
+    if (arrows)
+        arrows->drawOnImage(image, keepRatio);
+    return image;
 }
 
 } // namespace Mayo

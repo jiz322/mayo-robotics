@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include "issue_screenshot.h"
+
+#include "dialog_save_image_view.h"
+#include "issue_arrows.h"
+#include "qtwidgets_utils.h"
+#include "theme.h"
+#include "widget_gui_document.h"
+#include "../base/caf_utils.h"
+#include "../graphics/graphics_utils.h"
+#include "../gui/gui_document.h"
+#include "../qtcommon/filepath_conv.h"
+#include "../qtcommon/qstring_conv.h"
+
+#include <Image_PixMap.hxx>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QImageWriter>
+#include <QMenu>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QToolTip>
+#include <QUrl>
+
+namespace Mayo {
+namespace {
+
+QString safeName(QString name)
+{
+    // Model labels may contain path separators and Windows-reserved characters.
+    static const QRegularExpression invalid(R"([\\/:*?"<>|\x00-\x1f]+)");
+    name = name.trimmed().replace(invalid, "_");
+    while (name.endsWith('.') || name.endsWith(' '))
+        name.chop(1);
+    return name;
+}
+
+QString partName(const TDF_Label& label)
+{
+    if (label.IsNull())
+        return {};
+    // Use the same product name as the default STEP model tree.
+    if (XCaf::isShapeReference(label)) {
+        const auto product = XCaf::shapeReferred(label);
+        if (!product.IsNull()) {
+            auto name = safeName(to_QString(CafUtils::labelAttrStdName(product)));
+            if (!name.isEmpty())
+                return name;
+        }
+    }
+    return safeName(to_QString(CafUtils::labelAttrStdName(label)));
+}
+
+} // namespace
+
+IssueScreenshotButton::IssueScreenshotButton(WidgetGuiDocument* owner, QWidget* parent)
+    : QToolButton(parent), m_owner(owner)
+{
+    setObjectName("issueScreenshot");
+    setText(tr("Screenshot"));
+    setIcon(mayoTheme()->icon(Theme::Icon::Camera));
+    setIconSize({20, 20});
+    setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    setPopupMode(QToolButton::MenuButtonPopup);
+    setStyleSheet("QToolButton { font: 13px 'Segoe UI'; padding: 5px; }");
+    ensurePolished();
+    setMinimumWidth(fontMetrics().horizontalAdvance(text()) + iconSize().width() + 54);
+    setAutoRaise(true);
+    setFocusPolicy(Qt::NoFocus);
+    setToolTip(tr("Draw an arrow, then click to save the marked view as a PNG.\n"
+                  "Use the menu to open or change the screenshot folder."));
+    setEnabled(false);
+    hide();
+    connect(this, &QToolButton::clicked, this, &IssueScreenshotButton::saveScreenshot);
+
+    auto options = new QMenu(this);
+    setMenu(options);
+    options->addAction(tr("Open screenshot folder"), this, [this] {
+        const auto path = folder();
+        if (!QDir().mkpath(path) || !QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
+            reportError(tr("Could not open %1").arg(QDir::toNativeSeparators(path)));
+    });
+    options->addAction(tr("Choose folder for this document…"), this, [this] {
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Screenshot folder"), folder());
+        if (!path.isEmpty())
+            m_customFolder = path;
+    });
+    auto reset = options->addAction(tr("Use default folder"), this, [this] { m_customFolder.clear(); });
+    connect(options, &QMenu::aboutToShow, this, [this, reset] {
+        reset->setEnabled(!m_customFolder.isEmpty());
+    });
+}
+
+QString IssueScreenshotButton::folder() const
+{
+    if (!m_customFolder.isEmpty())
+        return m_customFolder;
+    const auto& path = m_owner->guiDocument()->document()->filePath();
+    if (!path.empty())
+        return filepathTo<QFileInfo>(path).absoluteDir().filePath("Screenshots");
+    const auto pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    return QDir(pictures.isEmpty() ? QDir::homePath() : pictures).filePath("Mayo Robotics/Screenshots");
+}
+
+QString IssueScreenshotButton::fileStem() const
+{
+    const auto doc = m_owner->guiDocument()->document();
+    auto project = safeName(filepathTo<QFileInfo>(doc->filePath()).completeBaseName());
+    if (project.isEmpty())
+        project = safeName(to_QString(doc->name()));
+    if (project.isEmpty())
+        project = "Untitled";
+
+    QStringList parts;
+    for (auto id : m_owner->isolatedNodes()) {
+        auto name = partName(doc->modelTreeNodeLabel(id));
+        if (name.isEmpty())
+            name = "Part-" + QString::number(id);
+        if (!parts.contains(name))
+            parts.append(name);
+    }
+    QString stem = project;
+    if (!parts.isEmpty())
+        stem += "_" + parts.join("_");
+
+    // Leave space for the arrow number and duplicate suffix even for long assemblies.
+    stem.truncate(180);
+    if (stem.at(stem.size() - 1).isHighSurrogate())
+        stem.chop(1);
+    return QString::number(m_owner->issueArrows()->firstNumber()) + "_" + stem;
+}
+
+void IssueScreenshotButton::reportError(const QString& message)
+{
+    QtWidgetsUtils::asyncMsgBoxWarning(m_owner, tr("Screenshot"),
+        message + tr("\nChoose another folder from the Screenshot menu."));
+}
+
+void IssueScreenshotButton::saveScreenshot()
+{
+    const auto arrows = m_owner->issueArrows();
+    if (!arrows || !arrows->count())
+        return;
+
+    const QDir dir(folder());
+    if (!QDir().mkpath(dir.absolutePath())) {
+        reportError(tr("Could not create %1").arg(QDir::toNativeSeparators(dir.absolutePath())));
+        return;
+    }
+    const auto view = m_owner->guiDocument()->v3dView();
+    const auto size = GraphicsUtils::AspectWindow_size(view->Window());
+    Image_PixMap storage;
+    const auto image = renderViewImage(view, storage, {size.x(), size.y()}, true, arrows);
+    if (image.isNull()) {
+        QtWidgetsUtils::asyncMsgBoxWarning(m_owner, tr("Screenshot"), tr("Could not render the view."));
+        return;
+    }
+
+    const auto stem = fileStem();
+    for (int n = 1; ; ++n) {
+        const auto suffix = n == 1 ? QString() : QStringLiteral(" (%1)").arg(n);
+        QFile file(dir.filePath(stem + suffix + ".png"));
+        // Reserve the name exclusively, including across simultaneous viewer processes.
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            if (file.exists())
+                continue;
+            reportError(tr("Could not create %1\n%2")
+                .arg(QDir::toNativeSeparators(file.fileName()), file.errorString()));
+            return;
+        }
+        QImageWriter writer(&file, "png");
+        if (!writer.write(image) || !file.flush()) {
+            const auto reason = file.error() == QFileDevice::NoError ? writer.errorString() : file.errorString();
+            file.remove();
+            reportError(tr("Could not save %1\n%2").arg(file.fileName(), reason));
+            return;
+        }
+        file.close();
+        QToolTip::showText(mapToGlobal(QPoint(0, height())),
+            tr("Saved %1").arg(QDir::toNativeSeparators(file.fileName())), this, rect(), 3500);
+        return;
+    }
+}
+
+} // namespace Mayo

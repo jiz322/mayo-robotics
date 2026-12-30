@@ -11,6 +11,8 @@
 #include "../gui/v3d_view_camera_animation.h"
 #include "../qtbackend/qt_animation_backend.h"
 #include "button_flat.h"
+#include "issue_arrows.h"
+#include "issue_screenshot.h"
 #include "theme.h"
 #include "widget_clip_planes.h"
 #include "widget_explode_assembly.h"
@@ -117,6 +119,20 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
         m_btnMeasure->setChecked(!m_btnMeasure->isChecked());
     });
 
+    m_btnIssueArrows = this->createViewBtn(widgetBtnsContents, Theme::Icon::IssueArrow,
+        tr("Issue arrows (A)\nDrag toward an issue. Arrows stay fixed on screen.\n"
+           "Backspace removes the last arrow. Esc clears all.\n"
+           "Leaving the mode clears arrows. Numbers continue until restart."));
+    m_btnIssueArrows->setObjectName("issueArrows");
+    m_btnIssueArrows->setAccessibleName(tr("Issue arrows"));
+    m_btnIssueArrows->setCheckable(true);
+    auto arrowKey = new QShortcut(QKeySequence(Qt::Key_A), this);
+    arrowKey->setAutoRepeat(false);
+    QObject::connect(arrowKey, &QShortcut::activated, this, [this] {
+        if (!QApplication::mouseButtons())
+            m_btnIssueArrows->setChecked(!m_btnIssueArrows->isChecked());
+    });
+
     layoutBtns->addWidget(m_btnFitAll);
     this->createMenuViewProjections(widgetBtnsContents);
     this->createMenuItemVisibility(widgetBtnsContents);
@@ -124,6 +140,9 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     layoutBtns->addWidget(m_btnEditClipping);
     layoutBtns->addWidget(m_btnExplode);
     layoutBtns->addWidget(m_btnMeasure);
+    layoutBtns->addWidget(m_btnIssueArrows);
+    m_btnScreenshot = new IssueScreenshotButton(this, widgetBtnsContents);
+    layoutBtns->addWidget(m_btnScreenshot);
     m_widgetBtns = this->createWidgetPanelContainer(widgetBtnsContents);
 
     auto gfxScene = m_guiDoc->graphicsScene();
@@ -135,6 +154,10 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     });
     m_guiDoc->signalNodesVisibilityChanged.connectSlot([this](const auto&) {
         this->clearVisibilityFlash();
+        m_isolatedNodes.clear();
+    });
+    m_guiDoc->signalGraphicsBoundingBoxChanged.connectSlot([this](const Bnd_Box&) {
+        m_isolatedNodes.clear();
     });
     m_qtOccView->widget()->installEventFilter(this);
     gfxScene->signalRedrawRequested.connectSlot([=](const OccHandle<V3d_View>& view) {
@@ -151,6 +174,7 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     QObject::connect(m_btnEditClipping, &ButtonFlat::checked, this, &WidgetGuiDocument::toggleWidgetClipPlanes);
     QObject::connect(m_btnExplode, &ButtonFlat::checked, this, &WidgetGuiDocument::toggleWidgetExplode);
     QObject::connect(m_btnMeasure, &ButtonFlat::checked, this, &WidgetGuiDocument::toggleWidgetMeasure);
+    QObject::connect(m_btnIssueArrows, &ButtonFlat::checked, this, &WidgetGuiDocument::toggleIssueArrows);
     m_controller->signalDynamicActionStarted.connectSlot([=]{ m_guiDoc->stopViewCameraAnimation(); });
     m_controller->signalViewScaled.connectSlot([=]{ m_guiDoc->stopViewCameraAnimation(); });
     m_controller->signalMouseButtonClicked.connectSlot([=](Aspect_VKeyMouse btn) {
@@ -293,6 +317,25 @@ void WidgetGuiDocument::toggleWidgetMeasure(bool on)
         this->toggleClassicMeasure(false);
 }
 
+void WidgetGuiDocument::toggleIssueArrows(bool on)
+{
+    if (on) {
+        this->exclusiveButtonCheck(m_btnIssueArrows);
+        if (!m_issueArrows) {
+            m_issueArrows = new IssueArrows(this);
+            connect(m_issueArrows, &IssueArrows::hasArrowsChanged, m_btnScreenshot, &QWidget::setEnabled);
+            connect(m_issueArrows, &IssueArrows::closeRequested, this, [this] {
+                m_btnIssueArrows->setChecked(false);
+            });
+        }
+    }
+    if (m_issueArrows) {
+        m_issueArrows->setActive(on);
+        m_btnScreenshot->setVisible(on);
+        m_widgetBtns->adjustSize();
+    }
+}
+
 void WidgetGuiDocument::toggleClassicMeasure(bool on)
 {
     if (!m_widgetMeasure && on) {
@@ -316,7 +359,7 @@ void WidgetGuiDocument::exclusiveButtonCheck(const ButtonFlat* btnCheck)
     if (!btnCheck || !btnCheck->isChecked())
         return;
 
-    ButtonFlat* arrayToggleBtn[] = { m_btnGrid, m_btnEditClipping, m_btnExplode, m_btnMeasure };
+    ButtonFlat* arrayToggleBtn[] = { m_btnGrid, m_btnEditClipping, m_btnExplode, m_btnMeasure, m_btnIssueArrows };
     for (ButtonFlat* btn : arrayToggleBtn) {
         assert(btn->isCheckable());
         if (btn != btnCheck)
@@ -489,6 +532,7 @@ void WidgetGuiDocument::flashVisibilityChange(TreeNodeId id, bool show)
 
 void WidgetGuiDocument::showAllItems()
 {
+    m_isolatedNodes.clear();
     for (TreeNodeId id : m_guiDoc->document()->allEntityNodeIds())
         m_guiDoc->setNodeVisible(id, true);
     m_guiDoc->graphicsScene()->redraw();
@@ -503,6 +547,9 @@ void WidgetGuiDocument::isolateSelection()
         m_guiDoc->setNodeVisible(id, false);
     for (TreeNodeId id : ids)
         m_guiDoc->setNodeVisible(id, true);
+    // Visibility changes above clear any previous isolation. Keep this set
+    // even when the user deselects the parts before taking a screenshot.
+    m_isolatedNodes = ids;
     m_guiDoc->graphicsScene()->redraw();
 }
 

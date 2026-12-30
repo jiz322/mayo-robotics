@@ -240,6 +240,7 @@ QString iconFileName(Theme::Icon icn)
     case Theme::Icon::ZoomOut: return "zoom-out.svg";
     case Theme::Icon::ClipPlane: return "clip-plane.svg";
     case Theme::Icon::Measure: return "measure.svg";
+    case Theme::Icon::IssueArrow: return "issue-arrow.svg";
     case Theme::Icon::View3dIso: return "view-iso.svg";
     case Theme::Icon::View3dLeft: return "view-left.svg";
     case Theme::Icon::View3dRight: return "view-right.svg";
@@ -389,7 +390,7 @@ public:
     void setup() override
     {
         auto fnIsNeutralIcon = [](Icon icn) {
-            return icn == Icon::AddFile || icn == Icon::OpenFiles || icn == Icon::Stop;
+            return icn == Icon::AddFile || icn == Icon::OpenFiles || icn == Icon::Stop || icn == Icon::IssueArrow;
         };
         for (Icon icn : MetaEnum::values<Theme::Icon>()) {
             const QString icnFileName = iconFileName(icn);

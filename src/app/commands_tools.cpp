@@ -15,6 +15,8 @@
 #include "dialog_save_image_view.h"
 #include "qtwidgets_utils.h"
 #include "theme.h"
+#include "widget_gui_document.h"
+#include "widget_main_control.h"
 
 #include <QtWidgets/QWidget>
 
@@ -32,7 +34,9 @@ CommandSaveViewImage::CommandSaveViewImage(IAppContext* context)
 void CommandSaveViewImage::execute()
 {
     auto guiDoc = this->currentGuiDocument();
-    auto dlg = new DialogSaveImageView(guiDoc->v3dView(), this->widgetMain());
+    auto page = qobject_cast<WidgetMainControl*>(this->context()->widgetPage(IAppContext::Page::Documents));
+    auto widget = page ? page->currentWidgetGuiDocument() : nullptr;
+    auto dlg = new DialogSaveImageView(guiDoc->v3dView(), this->widgetMain(), widget ? widget->issueArrows() : nullptr);
     QtWidgetsUtils::asyncDialogExec(dlg);
 }
 

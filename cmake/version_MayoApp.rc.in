@@ -1,8 +1,8 @@
 #include <windows.h>
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION @Mayo_VersionMajor@,@Mayo_VersionMinor@,@Mayo_VersionPatch@,0
- PRODUCTVERSION @Mayo_VersionMajor@,@Mayo_VersionMinor@,@Mayo_VersionPatch@,0
+ FILEVERSION @Mayo_VersionMajor@,@Mayo_VersionMinor@,@Mayo_VersionPatch@,@Mayo_RoboticsRevision@
+ PRODUCTVERSION @Mayo_VersionMajor@,@Mayo_VersionMinor@,@Mayo_VersionPatch@,@Mayo_RoboticsRevision@
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
  FILEFLAGS 0
  FILEOS VOS_NT_WINDOWS32
@@ -15,11 +15,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "@Mayo_CompanyName@"
             VALUE "FileDescription",  "@MayoApp_Description@"
-            VALUE "FileVersion",      "@Mayo_Version@"
+            VALUE "FileVersion",      "@Mayo_RoboticsVersion@"
             VALUE "InternalName",     "mayo"
             VALUE "OriginalFilename", "mayo.exe"
-            VALUE "ProductName",      "Mayo"
-            VALUE "ProductVersion",   "@Mayo_Version@"
+            VALUE "ProductName",      "Mayo Robotics"
+            VALUE "ProductVersion",   "@Mayo_RoboticsVersion@"
             VALUE "LegalCopyright",   "@Mayo_Copyright@"
         END
     END

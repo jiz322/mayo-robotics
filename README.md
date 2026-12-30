@@ -6,7 +6,7 @@ When an AI agent changes a CAD script, you still need to see what it built. Did 
 
 Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by Fougue. It runs locally with no AI account, API key, or full CAD authoring suite required. Bring your own design tools and AI agent.
 
-**[Download for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
+**[Download for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
 
 ![Big Thigh V9G in Mayo Robotics with one knee bent and six joint controls visible](doc/big-thigh-v9g.png)
 
@@ -14,13 +14,23 @@ Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by F
 
 The ZIP includes the viewer, runtime libraries, plugins and three examples. No installer or separate Mayo download is needed. This community build is unsigned.
 
-1. Right-click the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Mayo-Robotics-Windows-x64.zip) and choose **Extract All**.
+1. Right-click the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Mayo-Robotics-Windows-x64.zip) and choose **Extract All**.
 2. Open the extracted folder and double-click **mayo-robotics.exe**. Keep the files and folders together.
 3. Choose **File → Open** and try `examples/step-motion/indexer.step` or `examples/big_thigh/robot.urdf`. Drag the orange arm or a shin to move its joint.
 
 ## Review an AI-generated design
 
 **STEP assemblies.** Hover over a cover and press **Tab** to see behind it. Select the mounting hardware and press **I** to isolate it. Use Mayo’s measurement tools to check dimensions before asking your agent to revise the design.
+
+**Mark issues for a screenshot.** Frame the view, press **A** or click the numbered arrow beside the ruler, then drag from where you want the number to the issue. Repeat to mark more issues. Arrows stay fixed on screen as you move the model. They never change the model or its files.
+
+**Save the marked view.** Click **Screenshot** beside the arrow tool to save a full-resolution PNG directly to the `Screenshots` folder beside the model. The image includes the model and numbered arrows without the toolbars. Use the small arrow on the button to open the folder, choose a different one for the open document, or restore the default. Documents without a file use `Pictures/Mayo Robotics/Screenshots`. For a preview, clipboard copy or custom image size, use **Tools → Save View to Image**.
+
+**Sort screenshots by issue.** The filename starts with the smallest arrow number still on screen, followed by the project name and any isolated part names. With arrows 3 and 4 on `indexer.step`, the image is `3_indexer.png`. Isolate **Cap** with **I** and it becomes `3_indexer_Cap.png`. A repeat capture saves `3_indexer_Cap (2).png`. Saving keeps the arrows and their numbers.
+
+![The Screenshot button beside the active arrow tool and three numbered arrows on the indexing arm](doc/issue-arrows.png)
+
+Right-click to remove the last arrow, clear the view or exit. Leaving arrow mode clears that document’s arrows. Numbers continue across documents, even after clearing or removing arrows. Only restarting Mayo Robotics starts the sequence at **1** again.
 
 **Move a STEP assembly.** Place `arm.joints.json` or `arm.urdf` beside `arm.step` and open the STEP file. Drag a link or use the joint sliders to pose the original solids. The [indexing arm demo](examples/step-motion) includes both formats.
 
@@ -60,6 +70,11 @@ After zooming at the pointer or panning, the view still rotates about the center
 | Ctrl + arrow | Pan |
 | Alt + left / right | Roll the view |
 | Ctrl + Tab | Cycle documents in the same window |
+| A / numbered arrow icon | Enter or leave issue arrow mode |
+| Left drag in arrow mode | Place the number at the start and point to the release position |
+| Screenshot in arrow mode | Save the marked view as a PNG after drawing at least one arrow |
+| Backspace / Ctrl + Z in arrow mode | Remove the last arrow without reusing its number |
+| Esc in arrow mode | Cancel the current drag, clear completed arrows, or exit when empty |
 | M / ruler icon | Open or close Measure |
 | Esc in Measure | Clear the current measurement, then close the panel on a second press |
 | Tab / Shift + Tab | Hide / restore a component under the pointer |

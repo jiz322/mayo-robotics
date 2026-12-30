@@ -6,7 +6,7 @@ Open [indexer.step](step-motion/indexer.step) with its JSON and URDF companions 
 
 ## Big Thigh V9G
 
-[Open robot.urdf](big_thigh/robot.urdf) from a checkout or extract the [whole sample ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.5/Big-Thigh-V9G.zip). The file references local meshes. Keep the `assets` folder in the same directory as `robot.urdf`.
+[Open robot.urdf](big_thigh/robot.urdf) from a checkout or extract the [whole sample ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Big-Thigh-V9G.zip). The file references local meshes. Keep the `assets` folder in the same directory as `robot.urdf`.
 
 Big Thigh is a two-legged robot contributed by [jiz322](https://github.com/jiz322). This V9G export contains eight links, six independently adjustable joints, and a fixed IMU frame. Its visual and collision elements reference 67 distinct STL files. Mayo Robotics renders the 55 visual elements.
 

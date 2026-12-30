@@ -23,6 +23,15 @@ and press F to fit. Press Tab over a part to hide it, Shift+Tab to restore
 it, or M to measure. Reset pose returns the model to its starting position.
 Motion is a preview. The viewer does not check for collisions.
 
+To mark issues for a screenshot, frame the view and press A. Drag from
+each number's location toward the issue. Click Screenshot to save a PNG
+in the Screenshots folder beside the project. Use the small menu arrow
+to open or change the folder. With arrows 3 and 4, indexer.step saves as
+3_indexer.png or 3_indexer_Cap.png if you isolated Cap with I. Repeated
+captures add (2), (3) and so on. The arrows stay fixed on screen.
+Backspace removes the last arrow. Esc clears the arrows. A exits and
+clears the view. Numbers continue across files until you restart the app.
+
 This fork is based on Mayo by Fougue. See LICENSE.txt for the viewer and
 examples. See licenses/Sources.txt for the bundled libraries, their source
 downloads and license notices, including Qt, Open CASCADE and FFmpeg.
