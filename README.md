@@ -6,9 +6,11 @@ When an AI agent changes a CAD script, you still need to see what it built. Did 
 
 Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by Fougue. It runs locally with no AI account, API key, or full CAD authoring suite required. Bring your own design tools and AI agent.
 
-**[Download for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
+**[Download robot.7 for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
 
 ![Big Thigh V9G in Mayo Robotics with one knee bent and six joint controls visible](doc/big-thigh-v9g.png)
+
+The local robot.8 build adds circle, rectangle and freehand markup. The published robot.7 download supports arrows.
 
 ## Try it on Windows
 
@@ -22,27 +24,35 @@ The ZIP includes the viewer, runtime libraries, plugins and three examples. No i
 
 **STEP assemblies.** Hover over a cover and press **Tab** to see behind it. Select the mounting hardware and press **I** to isolate it. Use Mayo’s measurement tools to check dimensions before asking your agent to revise the design.
 
-**Mark issues for a screenshot.** Frame the view, press **A** or click the numbered arrow beside the ruler, then drag from where you want the number to the issue. Repeat to mark more issues. Arrows stay fixed on screen as you move the model. They never change the model or its files.
+**Mark issues in robot.8.** Frame the view and press **A** or click the numbered arrow beside the ruler. The four tools share one sequence of issue numbers across open documents. Marks stay fixed on the screen as you move the model and leave CAD files unchanged.
 
-**Add feedback.** Each new arrow opens a comment box. Type your comment and press **Enter** or click **Done** to return to the view. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap. Comments stay in memory until you click **Screenshot**. Removing an arrow, clearing the view or leaving arrow mode discards any unsaved edits.
+| Tool | How to mark one issue |
+| --- | --- |
+| Arrow | Drag from the number to the point of interest. |
+| Circle | Drag from the center to the rim. |
+| Rectangle | Drag between opposite corners in either direction. |
+| Draw | Make one or more freehand strokes. Press **Enter** or click **Finish drawing** to give them one number. |
 
-**Save the marked view.** Click **Screenshot** to create a pair of files in `Feedback` beside the project. The PNG shows the model and numbered arrows. The matching UTF-8 text file lists each arrow number and its current comment, including edits in the open box. Comments never appear in the PNG. Use the small arrow on the button to open the folder, choose a different one for the open document, or restore the default. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
+While drawing, **Backspace** or **Ctrl+Z** undoes one stroke. **Esc** cancels just the unfinished drawing. Finish or cancel it before switching tools or saving a screenshot.
 
-**Upgrading from robot.6?** New captures go to `Feedback` by default. Your previous PNGs stay in `Screenshots`. If you use a script to collect screenshots, update the folder it watches.
+**Add feedback.** Each completed mark opens a comment box. Press **Enter** or click **Done** to finish editing. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap.
 
-**Sort feedback by issue.** Both filenames start with the smallest arrow number still on screen, followed by the project name and any isolated part names. With arrows 3 and 4 on `indexer.step`, you get `3_indexer.png` and `3_indexer.txt`. Isolate **Cap** with **I** to include `_Cap` in both names. Each repeat capture adds the same suffix, such as ` (2)`, to both files and preserves earlier feedback.
+**Save before leaving annotation mode.** Click **Screenshot** to create a numbered PNG and a matching UTF-8 text file in `Feedback` beside the project. The image shows all completed marks and their numbers. Comments, including edits in the open box, go only in the text file. Use the menu beside **Screenshot** to open or change the folder. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
 
-![The Screenshot button beside the active arrow tool and three numbered arrows on the indexing arm](doc/issue-arrows.png)
+![An arrow, a circle, a rectangle and a freehand sweep on the indexing arm](doc/issue-annotations.png)
 
-For the view above, you could send `1_indexer.png` to your CAD agent with these instructions from `1_indexer.txt`.
+For the view above, you could send `1_indexer.png` and `1_indexer.txt` to your CAD agent together.
 
 ```text
-1. Check clearance around the pivot cap.
-2. Widen the slot by 1 mm, keeping it centered.
-3. Check that the lower end of the pin clears the base at full extension.
+1. Widen this slot by 1 mm.
+2. Check clearance around the pivot cap.
+3. Check the pin at full extension.
+4. Check clearance through this sweep.
 ```
 
-Right-click to remove the last arrow, clear the view or exit. Leaving arrow mode clears that document’s arrows. Numbers continue across documents, even after clearing or removing arrows. Only restarting Mayo Robotics starts the sequence at **1** again.
+**Sort feedback by issue.** Both filenames start with the smallest visible issue number. Isolate **Cap** with **I** to include `_Cap` in both names. Repeat captures add the same suffix, such as ` (2)`, to both files and preserve earlier pairs.
+
+After editing, right-click to remove the last mark, clear the view or exit. Leaving annotation mode discards that document's marks and unsaved comments. Issue numbers continue until you restart Mayo Robotics.
 
 **Move a STEP assembly.** Place `arm.joints.json` or `arm.urdf` beside `arm.step` and open the STEP file. Drag a link or use the joint sliders to pose the original solids. The [indexing arm demo](examples/step-motion) includes both formats.
 
@@ -82,13 +92,14 @@ After zooming at the pointer or panning, the view still rotates about the center
 | Ctrl + arrow | Pan |
 | Alt + left / right | Roll the view |
 | Ctrl + Tab | Cycle documents in the same window |
-| A / numbered arrow icon | Enter or leave issue arrow mode |
-| Left drag in arrow mode | Place the number at the start and point to the release position |
-| Click an arrow number | Edit that arrow’s comment |
+| A / numbered arrow icon | Enter or leave annotation mode |
+| Left drag | Place the selected shape or draw a freehand stroke in annotation mode |
+| Enter / Finish drawing | Group the current strokes into one issue and open its comment |
+| Click an issue number | Edit its comment |
 | Enter / Shift + Enter in a comment | Finish editing / insert a new line |
-| Screenshot in arrow mode | Save a PNG and a matching numbered text file in Feedback |
-| Backspace / Ctrl + Z in arrow mode | Remove the last arrow without reusing its number |
-| Esc in arrow mode | Cancel the current drag, clear completed arrows, or exit when empty |
+| Screenshot in annotation mode | Save the annotated PNG and numbered text file in Feedback |
+| Backspace / Ctrl + Z in annotation mode | Undo one unfinished stroke or remove the last completed mark |
+| Esc in annotation mode | Cancel a draft, clear completed marks, or exit when empty |
 | M / ruler icon | Open or close Measure |
 | Esc in Measure | Clear the current measurement, then close the panel on a second press |
 | Tab / Shift + Tab | Hide / restore a component under the pointer |

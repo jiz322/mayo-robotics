@@ -483,6 +483,80 @@ static int visibilityTest(MainWindow& mw)
         draw(tail, tip);
         screenshot->click();
         check(shots.exists("11_arm.rev2.png"), "Double-digit prefixes keep the full number");
+        auto circle = w->findChild<QToolButton*>("markCircle");
+        auto rectangle = w->findChild<QToolButton*>("markRectangle");
+        auto pen = w->findChild<QToolButton*>("markDraw");
+        auto finish = w->findChild<QToolButton*>("finishDrawing");
+        check(circle && rectangle && pen && finish && circle->isVisible(), "Annotation tools are visible");
+        circle->click();
+        draw({225, 255}, {295, 255});
+        check(arrows->lastNumber() == 12 && editor->hasFocus(), "Circle opens comment after arrow 11");
+        editor->setPlainText("Circle");
+        rectangle->click();
+        draw({860, 280}, {860, 166});
+        check(arrows->count() == 2, "A flat rectangle does not take a number");
+        draw({860, 280}, {674, 166});
+        check(arrows->lastNumber() == 13 && editor->hasFocus(), "Reverse rectangle drag opens comment 13");
+        editor->setPlainText("Box");
+        pen->click();
+        check(finish->isVisible() && !finish->isEnabled(), "An empty drawing cannot be committed");
+        draw({190, 580}, {300, 680});
+        draw({350, 640}, {440, 640});
+        check(finish->isEnabled() && !screenshot->isEnabled() && !circle->isEnabled()
+                && arrows->lastNumber() == 13 && !editor->isVisible(), "Pen lifts keep the same unfinished issue");
+        key(Qt::Key_Escape);
+        check(!finish->isEnabled() && screenshot->isEnabled() && arrows->count() == 3,
+            "Esc discards the draft only");
+        draw({190, 580}, {300, 580});
+        draw({190, 615}, {300, 615});
+        key(Qt::Key_Backspace);
+        draw({190, 650}, {300, 650});
+        key(Qt::Key_Return);
+        check(arrows->lastNumber() == 14 && editor->hasFocus() && circle->isEnabled()
+                && screenshot->isEnabled(), "Enter finishes all remaining strokes as one issue");
+        editor->setPlainText("Drawing");
+        for (const auto& entry : std::vector<std::pair<QPoint, QString>>{
+                {{176, 206}, "Circle"}, {{674, 166}, "Box"}, {{190, 580}, "Drawing"}}) {
+            draw(entry.first, entry.first + QPoint(2, 1));
+            check(editor->isVisible() && editor->toPlainText() == entry.second,
+                "Click a number to edit its comment in Draw mode");
+        }
+        editor->setPlainText("Two lines");
+        screenshot->click();
+        check(notes("11_arm.rev2 (2)") == "11. \n12. Circle\n13. Box\n14. Two lines\n",
+            "One UTF-8 file lists all four annotation types in order");
+        QImage mixed(shots.filePath("11_arm.rev2 (2).png"));
+        const QColor red(214, 46, 65);
+        auto pixel = [&](int x, int y) { return mixed.pixelColor(QPoint(x, y) * view->devicePixelRatioF()); };
+        check(!mixed.isNull() && mixed.size() == exportSize && pixel(225, 325) == red && pixel(860, 220) == red
+                && pixel(245, 580) == red && pixel(245, 650) == red && pixel(245, 615) != red
+                && pixel(225, 255) != red && pixel(790, 220) != red,
+            "Saved image has hollow outlines, separate strokes, and no undone stroke");
+        key(Qt::Key_Z, Qt::ControlModifier);
+        check(arrows->lastNumber() == 13 && !arrows->feedbackText().contains("Two lines"),
+            "Undo removes an entire finished drawing");
+        key(Qt::Key_Escape);
+        auto penEvent = [&](QEvent::Type event, QPoint pos) {
+            QMouseEvent mouse(event, pos, pos, view->mapToGlobal(pos),
+                event == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                event == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(view, &mouse);
+        };
+        penEvent(QEvent::MouseButtonPress, {250, 240});
+        penEvent(QEvent::MouseMove, {345, 240});
+        penEvent(QEvent::MouseMove, {345, 300});
+        penEvent(QEvent::MouseButtonRelease, {250, 240});
+        circle->click();
+        check(finish->isEnabled() && pen->isChecked() && !screenshot->isEnabled(),
+            "A closed loop remains one draft and blocks tool changes until finished");
+        finish->click();
+        check(arrows->count() == 1 && arrows->firstNumber() == 15 && editor->isVisible(),
+            "Finish button assigns the next number after undo and clear");
+        screenshot->click();
+        check(notes("15_arm.rev2") == "15. \n", "A freehand-only screenshot gets the correct prefix");
+        circle->click();
+        check(circle->isChecked() && !finish->isVisible() && arrows->count() == 1,
+            "Switching tools retains a finished drawing");
         d->setFilePath(sourcePath);
         key(Qt::Key_M);
         auto mode = panel->findChild<QComboBox*>("measureMode");

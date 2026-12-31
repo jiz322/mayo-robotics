@@ -9,7 +9,7 @@ set(Mayo_VersionMajor 0)
 set(Mayo_VersionMinor 10)
 set(Mayo_VersionPatch 0)
 set(Mayo_Version ${Mayo_VersionMajor}.${Mayo_VersionMinor}.${Mayo_VersionPatch})
-set(Mayo_RoboticsRevision 7)
+set(Mayo_RoboticsRevision 8)
 set(Mayo_RoboticsVersion ${Mayo_Version}+robot.${Mayo_RoboticsRevision})
 
 project(

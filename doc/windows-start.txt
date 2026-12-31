@@ -23,20 +23,26 @@ and press F to fit. Press Tab over a part to hide it, Shift+Tab to restore
 it, or M to measure. Reset pose returns the model to its starting position.
 Motion is a preview. The viewer does not check for collisions.
 
-To mark issues, frame the view and press A. Drag toward an issue, type a
-comment and press Enter or click Done. Shift+Enter adds a new line. Click
-the number to edit a comment or right-click and choose Edit comment.
+To mark issues, frame the view and press A. Choose a tool.
 
-Only Screenshot saves comments. It writes a PNG with numbered arrows
-and a separate UTF-8 text file with the matching numbers and comments.
-Both go in Feedback beside the project. Use the small menu arrow to open
-or change the folder. With arrows 3 and 4, indexer.step saves as
-3_indexer.png and 3_indexer.txt. Isolate Cap with I to include _Cap in
-both names. Repeated captures add (2), (3) and so on to both files.
+  Arrow       Drag from the number to the issue.
+  Circle      Drag from the center to the rim.
+  Rectangle   Drag between opposite corners.
+  Draw        Make one or more strokes. Press Enter or click Finish
+              drawing to group the strokes under one issue number.
 
-The arrows stay fixed on screen. Clearing them discards unsaved edits.
-Backspace removes the last arrow. Esc clears the arrows. A exits and
-clears the view. Numbers continue across files until you restart the app.
+During a drawing, Backspace undoes a stroke and Esc cancels the drawing.
+Each completed mark opens a comment box. Type a comment and press Enter
+or click Done. Shift+Enter adds a line. Click a number to edit its comment.
+
+Click Screenshot before leaving annotation mode. It saves a PNG with all
+numbered marks and a matching UTF-8 text file with the comments. Both go
+in Feedback beside the project. Use the menu beside Screenshot to open or
+change that folder. Repeat captures keep earlier files.
+
+The marks stay fixed on screen. When no drawing or comment is open,
+Backspace removes the last mark and Esc clears the view. A exits and
+clears all marks. Numbers continue across files until you restart the app.
 
 This fork is based on Mayo by Fougue. See LICENSE.txt for the viewer and
 examples. See licenses/Sources.txt for the bundled libraries, their source

@@ -120,12 +120,11 @@ WidgetGuiDocument::WidgetGuiDocument(GuiDocument* guiDoc, QWidget* parent)
     });
 
     m_btnIssueArrows = this->createViewBtn(widgetBtnsContents, Theme::Icon::IssueArrow,
-        tr("Issue arrows (A)\nDrag toward an issue. Click its number to edit the comment.\n"
-           "Only Screenshot saves comments. Enter finishes editing.\n"
-           "Backspace removes the last arrow. Esc clears all.\n"
-           "Leaving the mode clears arrows. Numbers continue until restart."));
+        tr("Annotate (A)\nChoose Arrow, Circle, Rectangle or Draw. Click a number to edit its comment.\n"
+           "Press Enter to finish a drawing. Screenshot saves the image and comments.\n"
+           "Leaving annotation mode clears the marks. Numbers continue until restart."));
     m_btnIssueArrows->setObjectName("issueArrows");
-    m_btnIssueArrows->setAccessibleName(tr("Issue arrows"));
+    m_btnIssueArrows->setAccessibleName(tr("Annotate"));
     m_btnIssueArrows->setCheckable(true);
     auto arrowKey = new QShortcut(QKeySequence(Qt::Key_A), this);
     arrowKey->setAutoRepeat(false);
@@ -323,8 +322,8 @@ void WidgetGuiDocument::toggleIssueArrows(bool on)
     if (on) {
         this->exclusiveButtonCheck(m_btnIssueArrows);
         if (!m_issueArrows) {
-            m_issueArrows = new IssueArrows(this);
-            connect(m_issueArrows, &IssueArrows::hasArrowsChanged, m_btnScreenshot, &QWidget::setEnabled);
+            m_issueArrows = new IssueArrows(this, m_widgetBtns);
+            connect(m_issueArrows, &IssueArrows::captureReadyChanged, m_btnScreenshot, &QWidget::setEnabled);
             connect(m_issueArrows, &IssueArrows::closeRequested, this, [this] {
                 m_btnIssueArrows->setChecked(false);
             });

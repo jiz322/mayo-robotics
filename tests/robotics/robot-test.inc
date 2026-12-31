@@ -131,6 +131,76 @@ static int checkRobot(MainWindow& mw)
             return true;
         };
         check(consistent(), "Loaded positions and RPY match the scene");
+        auto input
+            = [&](QEvent::Type t, QPoint p, Qt::MouseButton b, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+                  QMouseEvent e(t, p, p, vw->mapToGlobal(p), t == QEvent::MouseMove ? Qt::NoButton : b,
+                      t == QEvent::MouseButtonRelease ? Qt::NoButton : b, mods);
+                  QCoreApplication::sendEvent(vw, &e);
+              };
+        auto swipe
+            = [&](Qt::MouseButton b, QPoint a, QPoint end, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+                  input(QEvent::MouseButtonPress, a, b, mods);
+                  for (int k = 1; k <= 4; ++k)
+                      input(QEvent::MouseMove, a + (end - a) * k / 4, b, mods);
+                  input(QEvent::MouseButtonRelease, end, b, mods);
+                  pump();
+              };
+        if (indexer) {
+            // Review the moving assembly using the same viewport input as an actual user.
+            auto toggle = w->findChild<ButtonFlat*>("issueArrows");
+            check(toggle, "Annotation toggle available");
+            toggle->setChecked(true);
+            auto marks = w->issueArrows();
+            auto note = w->findChild<QPlainTextEdit*>("issueComment");
+            check(marks && note, "Annotation overlay and editor available");
+            auto tool = [&](const char* name) {
+                auto button = w->findChild<QToolButton*>(name);
+                check(button && button->isVisible() && button->isEnabled(), name);
+                button->click();
+            };
+            swipe(Qt::LeftButton, {482, 180}, {370, 350});
+            note->setPlainText("Widen this slot by 1 mm.");
+            tool("markCircle");
+            swipe(Qt::LeftButton, {210, 255}, {270, 255});
+            note->setPlainText("Check clearance around the pivot cap.");
+            tool("markRectangle");
+            swipe(Qt::LeftButton, {536, 434}, {695, 636});
+            note->setPlainText("Check the pin at full extension.");
+            tool("markDraw");
+            auto stroke = [&](const std::vector<QPoint>& points) {
+                input(QEvent::MouseButtonPress, points.front(), Qt::LeftButton);
+                for (auto p : points)
+                    input(QEvent::MouseMove, p, Qt::LeftButton);
+                input(QEvent::MouseButtonRelease, points.back(), Qt::LeftButton);
+            };
+            stroke({{184, 494}, {204, 503}, {227, 511}, {256, 518}, {288, 522}, {321, 523},
+                    {357, 521}, {391, 515}, {424, 505}, {454, 492}, {480, 477}});
+            stroke({{448, 470}, {482, 476}, {471, 508}});
+            capture("drawing.png");
+            tool("finishDrawing");
+            note->setPlainText("Check clearance through this sweep.");
+            check(marks->count() == 4 && marks->firstNumber() == 1 && marks->lastNumber() == 4
+                    && consistent() && r.joints[index("swing")].q == 0 && r.joints[index("extend")].q == 0,
+                "All annotation tools share numbers and leave the STEP pose unchanged");
+            capture("annotations.png");
+            QTemporaryDir project(QDir::current().filePath("review-XXXXXX"));
+            check(project.isValid(), "Temporary annotation project");
+            const auto source = d->filePath();
+            d->setFilePath(filepathFrom(project.filePath("indexer.step")));
+            tool("issueScreenshot");
+            d->setFilePath(source);
+            const auto prefix = project.filePath("Feedback/1_indexer");
+            const QImage image(prefix + ".png");
+            QFile notes(prefix + ".txt");
+            check(!image.isNull() && notes.open(QIODevice::ReadOnly), "Mixed STEP feedback pair");
+            const auto text = notes.readAll();
+            check(text == marks->feedbackText().toUtf8(), "Open comment included in saved feedback");
+            image.save("1_indexer.png");
+            QFile output("1_indexer.txt");
+            if (output.open(QIODevice::WriteOnly))
+                output.write(text);
+            toggle->setChecked(false);
+        }
         if (indexer) {
             const bool urdf = StepMotion::stepPath(g).endsWith(".stp", Qt::CaseInsensitive);
             check(r.motionPath.endsWith(urdf ? ".urdf" : ".joints.json"), "Selected intended sidecar");
@@ -244,20 +314,6 @@ static int checkRobot(MainWindow& mw)
             capture("posed.png");
             reset->click();
         }
-        auto input
-            = [&](QEvent::Type t, QPoint p, Qt::MouseButton b, Qt::KeyboardModifiers mods = Qt::NoModifier) {
-                  QMouseEvent e(t, p, p, vw->mapToGlobal(p), t == QEvent::MouseMove ? Qt::NoButton : b,
-                      t == QEvent::MouseButtonRelease ? Qt::NoButton : b, mods);
-                  QCoreApplication::sendEvent(vw, &e);
-              };
-        auto swipe
-            = [&](Qt::MouseButton b, QPoint a, QPoint end, Qt::KeyboardModifiers mods = Qt::NoModifier) {
-                  input(QEvent::MouseButtonPress, a, b, mods);
-                  for (int k = 1; k <= 4; ++k)
-                      input(QEvent::MouseMove, a + (end - a) * k / 4, b, mods);
-                  input(QEvent::MouseButtonRelease, end, b, mods);
-                  pump();
-              };
         auto at = [&](QPoint p) {
             p = p * vw->devicePixelRatioF();
             return g->visibilityNodeAt(p.x(), p.y(), false);
@@ -285,7 +341,7 @@ static int checkRobot(MainWindow& mw)
         arrowButton->setChecked(true);
         const double initialJoint = r.joints[testId].q;
         swipe(Qt::LeftButton, a, a + QPoint(34, -8));
-        check(w->issueArrows() && w->issueArrows()->lastNumber() == 1
+        check(w->issueArrows() && w->issueArrows()->lastNumber() == (indexer ? 5 : 1)
                 && r.joints[testId].q == initialJoint && consistent(),
             "Drawing over an articulated part leaves the joint in place");
         arrowButton->setChecked(false);

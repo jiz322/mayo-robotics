@@ -47,10 +47,10 @@ With CMake older than 3.20, run the last command from `build-check` without `--t
 
 | Test | What it checks |
 | --- | --- |
-| `robotics.visibility` | Visibility, selection, isolation, face normals, measurements, arrow numbering across documents, editing and discarding comments, clean PNG export and paired feedback files at 100% |
-| `robotics.measure_4k` | The same checks at 225%, including arrow placement, hole rim and axis spacing, point distances, angles, unit conversion, and restoring classic tools |
+| `robotics.visibility` | Visibility, selection, isolation, face normals, measurements, shared numbering across tools and documents, comment edits, multi-stroke drawing, undo, cancel and paired PNG/TXT export at 100% |
+| `robotics.measure_4k` | The same checks at 225%, including annotation placement, hole rim and axis spacing, point distances, angles, unit conversion, and restoring classic tools |
 | `robotics.arm` | Primitive geometry, continuous rotation, prismatic motion, mimic and fixed joints |
-| `robotics.step_json` | Native STEP geometry, JSON priority, occurrence IDs, rotated linear travel, invalid definitions, export, detach and reload |
+| `robotics.step_json` | Mixed annotations on the indexing arm, native STEP geometry, JSON priority, occurrence IDs, rotated linear travel, invalid definitions, export, detach and reload |
 | `robotics.step_urdf` | The same assembly using a URDF companion and the .stp extension at 1.5 display scaling |
 | `robotics.big_thigh` | All 55 visual instances, six controls, parent-child motion, limits, drags, orbit, zoom and reset |
 | `robotics.big_thigh_hidpi` | The same V9G checks at a Qt display scale of 1.5 |
@@ -71,7 +71,7 @@ The reader converts meters to millimeters and keeps angles in radians internally
 - [URDF reader and joint transforms](../src/app/urdf_robot.cpp)
 - [Joints panel and mouse controls](../src/app/robot_controls.cpp)
 - [Measurement panel, picking and dimensions](../src/app/quick_measure.cpp)
-- [Temporary numbered arrows and image overlays](../src/app/issue_arrows.cpp)
+- [Numbered shapes, drawings, comments and image overlays](../src/app/issue_arrows.cpp)
 - [Paired feedback files, project folders and isolated part names](../src/app/issue_screenshot.cpp)
 - [Visibility shortcuts](../src/app/widget_gui_document.cpp)
 - [Graphics picking and visibility](../src/gui/gui_document.cpp)

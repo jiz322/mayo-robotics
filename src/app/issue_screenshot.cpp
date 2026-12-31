@@ -69,7 +69,7 @@ IssueScreenshotButton::IssueScreenshotButton(WidgetGuiDocument* owner, QWidget* 
     setMinimumWidth(fontMetrics().horizontalAdvance(text()) + iconSize().width() + 54);
     setAutoRaise(true);
     setFocusPolicy(Qt::NoFocus);
-    setToolTip(tr("Save numbered arrows in a PNG and comments in a matching text file.\n"
+    setToolTip(tr("Save all numbered annotations in a PNG and comments in a matching text file.\n"
                   "Use the menu to open or change the feedback folder."));
     setEnabled(false);
     hide();
