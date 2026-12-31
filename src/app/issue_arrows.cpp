@@ -90,7 +90,6 @@ IssueArrows::IssueArrows(WidgetGuiDocument* owner, QWidget* viewControls)
     m_editor = new QFrame(parentWidget());
     m_editor->hide();
     m_editor->setObjectName("issueEditor");
-    m_editor->installEventFilter(this);
     m_editor->setAttribute(Qt::WA_NoMousePropagation);
     m_editor->setCursor(Qt::ArrowCursor);
     m_editor->setStyleSheet(
@@ -114,12 +113,15 @@ IssueArrows::IssueArrows(WidgetGuiDocument* owner, QWidget* viewControls)
     m_comment->setObjectName("issueComment");
     m_comment->setPlaceholderText(tr("Add a comment…"));
     m_comment->setToolTip(tr("Enter to finish, Shift+Enter for a new line. Click the number to edit."));
-    m_comment->installEventFilter(this);
     layout->addWidget(m_comment);
     connect(m_comment, &QPlainTextEdit::textChanged, this, [this] {
         if (m_editIndex >= 0)
             m_marks[m_editIndex].comment = m_comment->toPlainText();
     });
+
+    m_viewControls->installEventFilter(this);
+    m_editor->installEventFilter(this);
+    m_comment->installEventFilter(this);
 }
 
 void IssueArrows::createTools()
@@ -166,7 +168,6 @@ void IssueArrows::createTools()
     m_finish->setFocusPolicy(Qt::NoFocus);
     layout->addWidget(m_finish);
     connect(m_finish, &QToolButton::clicked, this, &IssueArrows::finishDrawing);
-    m_viewControls->installEventFilter(this);
 }
 
 void IssueArrows::selectTool(Tool tool)
