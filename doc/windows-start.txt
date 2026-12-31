@@ -32,6 +32,7 @@ To mark issues, frame the view and press A. Choose a tool.
               drawing to group the strokes under one issue number.
 
 During a drawing, Backspace undoes a stroke and Esc cancels the drawing.
+Viewer shortcuts pause while you type. Ctrl+Z undoes text edits.
 Each completed mark opens a comment box. Type a comment and press Enter
 or click Done. Shift+Enter adds a line. Click a number to edit its comment.
 

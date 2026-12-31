@@ -11,6 +11,7 @@
 #include <Image_PixMap.hxx>
 #include "../base/application.h"
 #include <QKeyEvent>
+#include <QInputMethodEvent>
 #include <QEventLoop>
 #include <QTimer>
 #include <QMouseEvent>
@@ -302,11 +303,20 @@ static int visibilityTest(MainWindow& mw)
             "Screenshot appears in arrow mode and needs a completed arrow");
         auto editor = w->findChild<QPlainTextEdit*>("issueComment");
         check(editor && !editor->isVisible(), "Editor stays hidden until an arrow is placed");
+        auto enterView = [&] {
+            QEnterEvent enter(tip, view->mapTo(&mw, tip), view->mapToGlobal(tip));
+            QCoreApplication::sendEvent(view, &enter);
+        };
+        // Exercise both Qt delivery paths. Sending every key straight to the text
+        // widget would bypass a stale keyboard grab and window-level shortcuts.
         auto type = [&](int code, QString text, Qt::KeyboardModifiers mods = Qt::NoModifier) {
-            QKeyEvent press(QEvent::KeyPress, code, mods, text);
-            QCoreApplication::sendEvent(editor, &press);
-            QKeyEvent release(QEvent::KeyRelease, code, mods, text);
-            QCoreApplication::sendEvent(editor, &release);
+            for (auto t : { QEvent::KeyPress, QEvent::KeyRelease }) {
+                QKeyEvent event(t, code, mods, text);
+                if (auto grabber = QWidget::keyboardGrabber())
+                    QCoreApplication::sendEvent(grabber, &event);
+                else
+                    QCoreApplication::sendEvent(mw.windowHandle(), &event);
+            }
             QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         };
         QTemporaryDir project(QDir::current().filePath("feedback-XXXXXX"));
@@ -327,11 +337,13 @@ static int visibilityTest(MainWindow& mw)
             return frame.pixelColor(view->mapTo(w, (tail + tip) / 2) * frame.devicePixelRatio());
         };
         const auto beforeArrow = shaftColor();
+        enterView();
         draw(tail, tip);
         check(arrows->count() == 1 && arrows->lastNumber() == 1 && shaftColor() != beforeArrow,
             "First completed arrow draws over the view with number 1");
         check(editor->isVisible() && editor->hasFocus() && editor->toPlainText().isEmpty(),
             "New arrow automatically focuses an empty editable comment");
+        check(QWidget::keyboardGrabber() != view, "Feedback editor releases the view keyboard grab");
         type(Qt::Key_A, "a");
         type(Qt::Key_M, "m");
         type(Qt::Key_I, "i");
@@ -339,6 +351,40 @@ static int visibilityTest(MainWindow& mw)
         type(Qt::Key_Backspace, {});
         check(editor->toPlainText() == "ami" && arrowButton->isChecked() && arrows->count() == 1,
             "Typing and backspace edit text without invoking model shortcuts");
+        // Crossing the viewport again while typing used to grab the keyboard back.
+        QEvent leave(QEvent::Leave);
+        QCoreApplication::sendEvent(view, &leave);
+        enterView();
+        check(editor->hasFocus() && QWidget::keyboardGrabber() != view,
+            "Moving the pointer over the model keeps the keyboard in the editor");
+        const auto direction = v->Camera()->Direction();
+        const auto scale = v->Camera()->Scale();
+        type(Qt::Key_Tab, "\t");
+        check(editor->toPlainText() == "ami\t" && editor->hasFocus(), "Tab edits text without hiding a part");
+        type(Qt::Key_Backspace, {});
+        type(Qt::Key_Space, " ");
+        type(Qt::Key_Z, "z");
+        type(Qt::Key_Z, "Z", Qt::ShiftModifier);
+        type(Qt::Key_1, {}, Qt::ControlModifier);
+        type(Qt::Key_Left, {});
+        type(Qt::Key_Tab, {}, Qt::ControlModifier);
+        check(editor->toPlainText() == "ami zZ" && editor->textCursor().position() == 5
+                && v->Camera()->Direction().IsEqual(direction, 1.e-8) && v->Camera()->Scale() == scale
+                && editor->hasFocus() && pages->currentDocumentIndex() == 0,
+            "Space, zoom, view, cursor and document shortcuts stay in the comment");
+        type(Qt::Key_A, {}, Qt::ControlModifier);
+        QKeyEvent replaceSelection(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier, "f");
+        QCoreApplication::sendEvent(QApplication::focusWidget(), &replaceSelection);
+        QKeyEvent releaseF(QEvent::KeyRelease, Qt::Key_F, Qt::NoModifier, "f");
+        QCoreApplication::sendEvent(QApplication::focusWidget(), &releaseF);
+        check(editor->toPlainText() == "f", "Ctrl+A selects comment text");
+        type(Qt::Key_Z, {}, Qt::ControlModifier);
+        check(editor->toPlainText() == "ami zZ" && arrows->count() == 1, "Ctrl+Z undoes text only");
+        editor->clear();
+        QInputMethodEvent commit;
+        commit.setCommitString(QStringLiteral("\u5de6\u79fb"));
+        QCoreApplication::sendEvent(QApplication::focusWidget(), &commit);
+        check(editor->toPlainText() == QStringLiteral("\u5de6\u79fb"), "IME commit reaches the comment");
         editor->setPlainText("Check clearance");
         type(Qt::Key_Return, "\r");
         check(!editor->isVisible() && view->hasFocus() && !shots.exists(),
@@ -491,12 +537,16 @@ static int visibilityTest(MainWindow& mw)
         circle->click();
         draw({225, 255}, {295, 255});
         check(arrows->lastNumber() == 12 && editor->hasFocus(), "Circle opens comment after arrow 11");
+        type(Qt::Key_A, "a");
+        check(editor->toPlainText() == "a" && arrowButton->isChecked(), "Circle accepts shortcut letters");
         editor->setPlainText("Circle");
         rectangle->click();
         draw({860, 280}, {860, 166});
         check(arrows->count() == 2, "A flat rectangle does not take a number");
         draw({860, 280}, {674, 166});
         check(arrows->lastNumber() == 13 && editor->hasFocus(), "Reverse rectangle drag opens comment 13");
+        type(Qt::Key_F, "f");
+        check(editor->toPlainText() == "f", "Rectangle accepts shortcut letters");
         editor->setPlainText("Box");
         pen->click();
         check(finish->isVisible() && !finish->isEnabled(), "An empty drawing cannot be committed");
@@ -514,6 +564,8 @@ static int visibilityTest(MainWindow& mw)
         key(Qt::Key_Return);
         check(arrows->lastNumber() == 14 && editor->hasFocus() && circle->isEnabled()
                 && screenshot->isEnabled(), "Enter finishes all remaining strokes as one issue");
+        type(Qt::Key_Z, "z");
+        check(editor->toPlainText() == "z", "Drawing accepts shortcut letters");
         editor->setPlainText("Drawing");
         for (const auto& entry : std::vector<std::pair<QPoint, QString>>{
                 {{176, 206}, "Circle"}, {{674, 166}, "Box"}, {{190, 580}, "Drawing"}}) {
@@ -521,6 +573,9 @@ static int visibilityTest(MainWindow& mw)
             check(editor->isVisible() && editor->toPlainText() == entry.second,
                 "Click a number to edit its comment in Draw mode");
         }
+        type(Qt::Key_A, {}, Qt::ControlModifier);
+        type(Qt::Key_M, "m");
+        check(editor->toPlainText() == "m" && arrows->count() == 4, "Reopened drawing comment receives typing");
         editor->setPlainText("Two lines");
         screenshot->click();
         check(notes("11_arm.rev2 (2)") == "11. \n12. Circle\n13. Box\n14. Two lines\n",
@@ -558,7 +613,8 @@ static int visibilityTest(MainWindow& mw)
         check(circle->isChecked() && !finish->isVisible() && arrows->count() == 1,
             "Switching tools retains a finished drawing");
         d->setFilePath(sourcePath);
-        key(Qt::Key_M);
+        type(Qt::Key_M, "m");
+        check(panel->isVisible(), "Measure shortcut resumes after editing");
         auto mode = panel->findChild<QComboBox*>("measureMode");
         auto unit = panel->findChild<QComboBox*>("measureUnit");
         auto span = panel->findChild<QComboBox*>("measureSpan");

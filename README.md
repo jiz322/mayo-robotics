@@ -35,7 +35,7 @@ The ZIP includes the viewer, runtime libraries, plugins and three examples. No i
 
 While drawing, **Backspace** or **Ctrl+Z** undoes one stroke. **Esc** cancels just the unfinished drawing. Finish or cancel it before switching tools or saving a screenshot.
 
-**Add feedback.** Each completed mark opens a comment box. Press **Enter** or click **Done** to finish editing. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap.
+**Add feedback.** Each completed mark opens a comment box. While typing, viewer shortcuts pause and **Ctrl+Z** undoes text edits. Press **Enter** or click **Done** to finish editing. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap.
 
 **Save before leaving annotation mode.** Click **Screenshot** to create a numbered PNG and a matching UTF-8 text file in `Feedback` beside the project. The image shows all completed marks and their numbers. Comments, including edits in the open box, go only in the text file. Use the menu beside **Screenshot** to open or change the folder. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
 

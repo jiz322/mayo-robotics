@@ -14,6 +14,7 @@
 #include <QtGui/QPixmap>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QWheelEvent>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QRubberBand>
 #include <QtWidgets/QStyleFactory>
 #include <algorithm>
@@ -104,11 +105,16 @@ bool WidgetOccViewController::eventFilter(QObject* watched, QEvent* event)
 
     if (event->type() == QEvent::Enter) {
         m_inputSequence.clear();
-        m_occView->widget()->grabKeyboard();
+        // Moving back over the model must not take keys from a focused overlay editor.
+        auto view = m_occView->widget();
+        auto focus = QApplication::focusWidget();
+        if (!focus || !view->isAncestorOf(focus))
+            view->grabKeyboard();
         return false;
     }
     else if (event->type() == QEvent::Leave) {
-        m_occView->widget()->releaseKeyboard();
+        if (QWidget::keyboardGrabber() == m_occView->widget())
+            m_occView->widget()->releaseKeyboard();
         return false;
     }
 

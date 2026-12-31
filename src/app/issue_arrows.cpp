@@ -90,6 +90,7 @@ IssueArrows::IssueArrows(WidgetGuiDocument* owner, QWidget* viewControls)
     m_editor = new QFrame(parentWidget());
     m_editor->hide();
     m_editor->setObjectName("issueEditor");
+    m_editor->installEventFilter(this);
     m_editor->setAttribute(Qt::WA_NoMousePropagation);
     m_editor->setCursor(Qt::ArrowCursor);
     m_editor->setStyleSheet(
@@ -473,14 +474,36 @@ void IssueArrows::showMenu(const QPoint& pos)
 
 bool IssueArrows::eventFilter(QObject* target, QEvent* event)
 {
+    // Stop unhandled editor keys from bubbling up to the viewport controls.
+    if (target == m_editor && (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease)) {
+        event->accept();
+        return true;
+    }
+    if (target == m_comment && event->type() == QEvent::FocusOut)
+        window()->removeEventFilter(this);
+    if (target == m_comment && m_editIndex >= 0 && event->type() == QEvent::FocusIn) {
+        // Keyboard grabs take precedence over focus while the mouse is over the 3D view.
+        if (QWidget::keyboardGrabber() == parentWidget())
+            parentWidget()->releaseKeyboard();
+        window()->installEventFilter(this);
+    }
+    // Some window systems send shortcut probes and keys to the top-level widget.
+    // Give those events to the focused editor before a window shortcut can fire.
+    if (target == window() && m_editIndex >= 0 && m_comment->hasFocus()) {
+        if (event->type() == QEvent::ShortcutOverride) {
+            event->accept();
+            return true;
+        }
+        if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+            QCoreApplication::sendEvent(m_comment, event);
+            return true;
+        }
+    }
     if (target == m_comment && m_editIndex >= 0) {
         if (event->type() == QEvent::ShortcutOverride) {
-            // Letters such as A, M and F are text while the editor has focus.
-            const auto key = static_cast<QKeyEvent*>(event);
-            if (!(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
-                event->accept();
-                return true;
-            }
+            // QPlainTextEdit handles editing shortcuts itself, including Ctrl+Z.
+            event->accept();
+            return true;
         }
         if (event->type() == QEvent::KeyPress) {
             const auto key = static_cast<QKeyEvent*>(event);
