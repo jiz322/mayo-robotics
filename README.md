@@ -6,7 +6,7 @@ When an AI agent changes a CAD script, you still need to see what it built. Did 
 
 Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by Fougue. It runs locally with no AI account, API key, or full CAD authoring suite required. Bring your own design tools and AI agent.
 
-**[Download for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
+**[Download for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
 
 ![Big Thigh V9G in Mayo Robotics with one knee bent and six joint controls visible](doc/big-thigh-v9g.png)
 
@@ -14,7 +14,7 @@ Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by F
 
 The ZIP includes the viewer, runtime libraries, plugins and three examples. No installer or separate Mayo download is needed. This community build is unsigned.
 
-1. Right-click the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.6/Mayo-Robotics-Windows-x64.zip) and choose **Extract All**.
+1. Right-click the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip) and choose **Extract All**.
 2. Open the extracted folder and double-click **mayo-robotics.exe**. Keep the files and folders together.
 3. Choose **File → Open** and try `examples/step-motion/indexer.step` or `examples/big_thigh/robot.urdf`. Drag the orange arm or a shin to move its joint.
 
@@ -24,13 +24,23 @@ The ZIP includes the viewer, runtime libraries, plugins and three examples. No i
 
 **Mark issues for a screenshot.** Frame the view, press **A** or click the numbered arrow beside the ruler, then drag from where you want the number to the issue. Repeat to mark more issues. Arrows stay fixed on screen as you move the model. They never change the model or its files.
 
-**Add feedback (robot.7).** Each new arrow opens a comment box. Type your comment and press **Enter** or click **Done** to return to the view. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap. Comments stay in memory until you click **Screenshot**. Removing an arrow, clearing the view or leaving arrow mode discards any unsaved edits.
+**Add feedback.** Each new arrow opens a comment box. Type your comment and press **Enter** or click **Done** to return to the view. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap. Comments stay in memory until you click **Screenshot**. Removing an arrow, clearing the view or leaving arrow mode discards any unsaved edits.
 
 **Save the marked view.** Click **Screenshot** to create a pair of files in `Feedback` beside the project. The PNG shows the model and numbered arrows. The matching UTF-8 text file lists each arrow number and its current comment, including edits in the open box. Comments never appear in the PNG. Use the small arrow on the button to open the folder, choose a different one for the open document, or restore the default. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
+
+**Upgrading from robot.6?** New captures go to `Feedback` by default. Your previous PNGs stay in `Screenshots`. If you use a script to collect screenshots, update the folder it watches.
 
 **Sort feedback by issue.** Both filenames start with the smallest arrow number still on screen, followed by the project name and any isolated part names. With arrows 3 and 4 on `indexer.step`, you get `3_indexer.png` and `3_indexer.txt`. Isolate **Cap** with **I** to include `_Cap` in both names. Each repeat capture adds the same suffix, such as ` (2)`, to both files and preserves earlier feedback.
 
 ![The Screenshot button beside the active arrow tool and three numbered arrows on the indexing arm](doc/issue-arrows.png)
+
+For the view above, you could send `1_indexer.png` to your CAD agent with these instructions from `1_indexer.txt`.
+
+```text
+1. Check clearance around the pivot cap.
+2. Widen the slot by 1 mm, keeping it centered.
+3. Check that the lower end of the pin clears the base at full extension.
+```
 
 Right-click to remove the last arrow, clear the view or exit. Leaving arrow mode clears that document’s arrows. Numbers continue across documents, even after clearing or removing arrows. Only restarting Mayo Robotics starts the sequence at **1** again.
 
