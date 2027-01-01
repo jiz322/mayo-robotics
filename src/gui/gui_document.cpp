@@ -298,6 +298,8 @@ TreeNodeId GuiDocument::visibilityNodeAt(int x, int y, bool hidden)
     }
 
     selector->Pick(x, y, m_v3dView);
+    TreeNodeId deepestId = 0;
+    double deepestDepth = 0.;
     for (int i = 1; i <= selector->NbPicked(); ++i) {
         const auto owner = selector->Picked(i);
         if (!owner || !owner->HasSelectable())
@@ -306,10 +308,20 @@ TreeNodeId GuiDocument::visibilityNodeAt(int x, int y, bool hidden)
         if (isAisViewCubeObject(obj))
             return 0;
         const TreeNodeId id = this->nodeFromGraphicsObject(obj);
-        if (id != 0 && (this->nodeVisibleState(id) == CheckState::Off) == hidden)
+        if (!id || (this->nodeVisibleState(id) == CheckState::Off) != hidden)
+            continue;
+        if (!hidden)
             return id;
+
+        // Shift+Tab restores layers from the inside out. Pick order can also
+        // reflect selection priority, so compare the actual hit depths.
+        const double depth = selector->PickedData(i).Depth;
+        if (!deepestId || depth > deepestDepth) {
+            deepestId = id;
+            deepestDepth = depth;
+        }
     }
-    return 0;
+    return deepestId;
 }
 
 void GuiDocument::toggleNodeSelected(TreeNodeId nodeId)

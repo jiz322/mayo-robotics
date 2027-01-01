@@ -616,7 +616,8 @@ void WidgetGuiDocument::createMenuItemVisibility(QWidget* container)
     auto menuBtn = this->createViewBtn(container, Theme::Icon::VisibilityMenu, QString{});
     container->layout()->addWidget(menuBtn);
     menuBtn->setToolTip(tr("Show/hide items") + tr("\nTab   Hide under pointer"
-        "\nShift+Tab   Show under pointer\nCtrl+Shift+Tab   Show all\nI   Isolate selection"));
+        "\nShift+Tab   Show innermost hidden part under pointer"
+        "\nCtrl+Shift+Tab   Show all\nI   Isolate selection"));
     auto menu = this->createViewMenu(menuBtn);
 
     // Helper function to make addition of QMenu actions more straightforward

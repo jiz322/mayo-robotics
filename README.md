@@ -6,17 +6,17 @@ When an AI agent changes a CAD script, you still need to see what it built. Did 
 
 Mayo Robotics is a community fork of [Mayo](https://github.com/fougue/mayo) by Fougue. It runs locally with no AI account, API key, or full CAD authoring suite required. Bring your own design tools and AI agent.
 
-**[Download robot.7 for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
+**[Download robot.8 for Windows x64 (ZIP, 49 MiB)](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.8/Mayo-Robotics-Windows-x64.zip)** · [SHA-256](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.8/Mayo-Robotics-Windows-x64.zip.sha256) · [Build from source](doc/robotics-build.md)
 
 ![Big Thigh V9G in Mayo Robotics with one knee bent and six joint controls visible](doc/big-thigh-v9g.png)
 
-The local robot.8 build adds circle, rectangle and freehand markup. The published robot.7 download supports arrows.
+**New in robot.8.** Mark up a model with circles, rectangles and freehand drawings. **Shift + Tab** restores hidden parts from the inside out. A brief confirmation shows where your screenshot was saved.
 
 ## Try it on Windows
 
 The ZIP includes the viewer, runtime libraries, plugins and three examples. No installer or separate Mayo download is needed. This community build is unsigned.
 
-1. Right-click the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.7/Mayo-Robotics-Windows-x64.zip) and choose **Extract All**.
+1. Download the [Windows ZIP](https://github.com/jiz322/mayo-robotics/releases/download/v0.10.0-robot.8/Mayo-Robotics-Windows-x64.zip), right-click it in File Explorer and choose **Extract All**.
 2. Open the extracted folder and double-click **mayo-robotics.exe**. Keep the files and folders together.
 3. Choose **File → Open** and try `examples/step-motion/indexer.step` or `examples/big_thigh/robot.urdf`. Drag the orange arm or a shin to move its joint.
 
@@ -37,7 +37,7 @@ While drawing, **Backspace** or **Ctrl+Z** undoes one stroke. **Esc** cancels ju
 
 **Add feedback.** Each completed mark opens a comment box. While typing, viewer shortcuts pause and **Ctrl+Z** undoes text edits. Press **Enter** or click **Done** to finish editing. Use **Shift+Enter** for a new line. Click a number to edit its comment again, or right-click and choose **Edit comment** if numbers overlap.
 
-**Save before leaving annotation mode.** Click **Screenshot** to create a numbered PNG and a matching UTF-8 text file in `Feedback` beside the project. The image shows all completed marks and their numbers. Comments, including edits in the open box, go only in the text file. Use the menu beside **Screenshot** to open or change the folder. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
+**Save before leaving annotation mode.** Click **Screenshot** to create a numbered PNG and a matching UTF-8 text file in `Feedback` beside the project. Once both files are saved, a confirmation briefly shows the image path at the bottom of the view. The image shows all completed marks and their numbers. Comments, including edits in the open box, go only in the text file. Use the menu beside **Screenshot** to open or change the folder. Documents without a file use `Pictures/Mayo Robotics/Feedback`. **Tools → Save View to Image** exports only the image.
 
 ![An arrow, a circle, a rectangle and a freehand sweep on the indexing arm](doc/issue-annotations.png)
 
@@ -66,7 +66,7 @@ After editing, right-click to remove the last mark, clear the view or exit. Leav
 
 The viewport starts in **SOLIDWORKS** mode. Use the toolbar menu to choose a different navigation style or reverse wheel zoom.
 
-**Hide and restore.** Point at a part and tap **Tab**. It flashes in the selection color for 0.2 seconds as it disappears. Press **Shift + Tab** to bring it back with the same flash. You can tap Tab again immediately to reach the next part behind it. Your selection stays intact.
+**Hide and restore.** Point at a part and tap **Tab** to hide it. Tap again to hide the next layer behind it. **Shift + Tab** restores the innermost hidden part under the pointer in the current view. Press it again to work back toward the front. Each part flashes in the selection color for 0.2 seconds. Your selection stays intact.
 
 **Orbit sensitivity** controls how fast the view rotates when you hold the mouse wheel and drag. Find it in the **SOLIDWORKS** menu or the **Joints** panel. **Drag sensitivity** in the same panel controls how far a joint moves when you drag a link. The two settings are saved independently. Each ranges from 10% to 300% and starts at 100%.
 
@@ -102,7 +102,7 @@ After zooming at the pointer or panning, the view still rotates about the center
 | Esc in annotation mode | Cancel a draft, clear completed marks, or exit when empty |
 | M / ruler icon | Open or close Measure |
 | Esc in Measure | Clear the current measurement, then close the panel on a second press |
-| Tab / Shift + Tab | Hide / restore a component under the pointer |
+| Tab / Shift + Tab | Hide the front part / restore the innermost hidden part under the pointer |
 | Ctrl + Shift + Tab / I | Show all / isolate selection |
 | Esc during a joint drag | Cancel the move |
 

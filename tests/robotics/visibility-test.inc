@@ -26,6 +26,7 @@
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <QComboBox>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include "button_flat.h"
 #include <QDialog>
@@ -170,7 +171,19 @@ static int visibilityTest(MainWindow& mw)
         check(count() == 2, "Empty ray restores nothing");
         point(50, 8, 24);
         key(Qt::Key_Backtab, Qt::ShiftModifier);
-        check(on(first) && !on(second) && count() == 3, "Restore nearest hidden instance");
+        check(!on(first) && on(second) && count() == 3, "Shift+Tab restores the deepest hidden instance first");
+        key(Qt::Key_Tab, Qt::ShiftModifier);
+        check(on(first) && on(second) && count() == 4, "Next Shift+Tab restores the outer layer");
+        key(Qt::Key_Tab);
+        key(Qt::Key_Tab);
+        v->SetProj(V3d_Zneg);
+        v->FitAll(g->graphicsBoundingBox(), 0.08, false);
+        point(50, 8, 4);
+        key(Qt::Key_Backtab, Qt::ShiftModifier);
+        check(on(first) && !on(second) && count() == 3, "Restoration depth follows the current camera");
+        v->SetProj(V3d_Zpos);
+        v->FitAll(g->graphicsBoundingBox(), 0.08, false);
+        point(50, 8, 24);
         key(Qt::Key_Tab, Qt::ShiftModifier);
         check(on(second) && count() == 4, "Restore behind visible geometry");
         sel->add(ApplicationItem({ d, other }));
@@ -417,6 +430,12 @@ static int visibilityTest(MainWindow& mw)
         }
         check(screenshot->isEnabled() && !shots.exists(), "Image preview and editing do not collect comments");
         screenshot->click();
+        auto confirmation = w->findChild<QLabel*>("screenshotSaved");
+        enterView();
+        check(confirmation && confirmation->isVisible() && confirmation->text().contains("1_arm.rev2.png")
+                && confirmation->testAttribute(Qt::WA_TransparentForMouseEvents) && view->hasFocus(),
+            "Screenshot confirmation stays visible as the pointer returns to the view without taking input");
+        mw.grab().save("screenshot-saved.png");
         const auto firstNotes = "1. Check clearance\n   at full extension\n2. " + secondNote + "\n";
         check(notes("1_arm.rev2") == firstNotes && !QDir(project.filePath("Screenshots")).exists(),
             "Screenshot stores current UTF-8 comments by index in Feedback only");
@@ -432,6 +451,13 @@ static int visibilityTest(MainWindow& mw)
         screenshot->click();
         check(shots.exists("1_arm.rev2 (2).png") && shots.exists("1_arm.rev2.png"),
             "A repeat capture preserves the original");
+        check(confirmation->isVisible() && confirmation->text().contains("1_arm.rev2 (2).png")
+                && w->findChildren<QLabel*>("screenshotSaved").size() == 1,
+            "Repeat captures update one confirmation with the actual filename");
+        QEventLoop waitForDismissal;
+        QTimer::singleShot(3600, &waitForDismissal, &QEventLoop::quit);
+        waitForDismissal.exec(QEventLoop::ExcludeUserInputEvents);
+        check(!confirmation->isVisible(), "Screenshot confirmation disappears automatically");
         check(notes("1_arm.rev2 (2)") == "1. Updated\n2. " + secondNote + "\n"
                 && notes("1_arm.rev2") == firstNotes,
             "A repeat capture keeps its own matching comment snapshot");
@@ -448,6 +474,29 @@ static int visibilityTest(MainWindow& mw)
         screenshot->click();
         check(shots.exists("1_arm.rev2 (3).png") && arrows->count() == 2 && arrows->lastNumber() == 2,
             "Show all drops the part name and screenshots leave arrow numbers unchanged");
+        {
+            // Keep the expected warning off the desktop, like the test window.
+            struct HideWarning : QObject {
+                bool eventFilter(QObject* obj, QEvent* event) override
+                {
+                    if (event->type() == QEvent::Polish) {
+                        if (auto box = qobject_cast<QMessageBox*>(obj))
+                            box->setAttribute(Qt::WA_DontShowOnScreen);
+                    }
+                    return false;
+                }
+            } hideWarning;
+            qApp->installEventFilter(&hideWarning);
+            // An existing file cannot contain a Feedback folder.
+            const auto projectPath = d->filePath();
+            d->setFilePath(filepathFrom(shots.filePath("1_arm.rev2.png/blocked.step")));
+            screenshot->click();
+            d->setFilePath(projectPath);
+            auto warning = w->findChild<QMessageBox*>();
+            check(warning && warning->icon() == QMessageBox::Warning && !confirmation->isVisible(),
+                "A failed capture clears the previous confirmation and reports the error");
+            warning->accept();
+        }
         key(Qt::Key_Backspace);
         check(arrows->count() == 1 && arrows->lastNumber() == 1, "Backspace removes only the last arrow");
         QFile reserved(shots.filePath("1_arm.rev2 (4).txt"));

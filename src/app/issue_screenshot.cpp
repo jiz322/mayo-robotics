@@ -6,6 +6,7 @@
 #include "qtwidgets_utils.h"
 #include "theme.h"
 #include "widget_gui_document.h"
+#include "widget_occ_view.h"
 #include "../base/caf_utils.h"
 #include "../graphics/graphics_utils.h"
 #include "../gui/gui_document.h"
@@ -18,10 +19,10 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QImageWriter>
+#include <QLabel>
 #include <QMenu>
 #include <QRegularExpression>
 #include <QStandardPaths>
-#include <QToolTip>
 #include <QUrl>
 
 namespace Mayo {
@@ -56,7 +57,7 @@ QString partName(const TDF_Label& label)
 } // namespace
 
 IssueScreenshotButton::IssueScreenshotButton(WidgetGuiDocument* owner, QWidget* parent)
-    : QToolButton(parent), m_owner(owner)
+    : QToolButton(parent), m_owner(owner), m_confirmation(new QLabel(owner->view()->widget()))
 {
     setObjectName("issueScreenshot");
     setText(tr("Screenshot"));
@@ -74,6 +75,19 @@ IssueScreenshotButton::IssueScreenshotButton(WidgetGuiDocument* owner, QWidget* 
     setEnabled(false);
     hide();
     connect(this, &QToolButton::clicked, this, &IssueScreenshotButton::saveScreenshot);
+
+    // A view overlay stays visible after the pointer leaves the button and is
+    // excluded from the rendered image, even on consecutive captures.
+    m_confirmation->setObjectName("screenshotSaved");
+    m_confirmation->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_confirmation->setFocusPolicy(Qt::NoFocus);
+    m_confirmation->setTextFormat(Qt::RichText);
+    m_confirmation->setAlignment(Qt::AlignCenter);
+    m_confirmation->setStyleSheet("background:#12543f; color:white; border-radius:8px;"
+                                 "padding:10px 16px; font:14px 'Segoe UI';");
+    m_confirmation->hide();
+    m_confirmationTimer.setSingleShot(true);
+    connect(&m_confirmationTimer, &QTimer::timeout, m_confirmation, &QWidget::hide);
 
     auto options = new QMenu(this);
     setMenu(options);
@@ -138,12 +152,29 @@ void IssueScreenshotButton::reportError(const QString& message)
         message + tr("\nChoose another folder from the Screenshot menu."));
 }
 
+void IssueScreenshotButton::showConfirmation(const QString& imagePath)
+{
+    const auto view = m_confirmation->parentWidget();
+    m_confirmation->ensurePolished();
+    const auto path = m_confirmation->fontMetrics().elidedText(
+        QDir::toNativeSeparators(imagePath), Qt::ElideLeft, qBound(0, view->width() - 64, 460));
+    m_confirmation->setText(QStringLiteral("<b>✓&nbsp; %1</b><br>%2")
+        .arg(tr("Screenshot saved with comments").toHtmlEscaped(), path.toHtmlEscaped()));
+    m_confirmation->adjustSize();
+    m_confirmation->move((view->width() - m_confirmation->width()) / 2,
+                         qMax(0, view->height() - m_confirmation->height() - 24));
+    m_confirmation->show();
+    m_confirmation->raise();
+    m_confirmationTimer.start(3000);
+}
+
 void IssueScreenshotButton::saveScreenshot()
 {
     const auto arrows = m_owner->issueArrows();
     if (!arrows || !arrows->count())
         return;
 
+    m_confirmation->hide();
     const QDir dir(folder());
     if (!QDir().mkpath(dir.absolutePath())) {
         reportError(tr("Could not create %1").arg(QDir::toNativeSeparators(dir.absolutePath())));
@@ -202,9 +233,7 @@ void IssueScreenshotButton::saveScreenshot()
         }
         notes.close();
         arrows->finishComment();
-        QToolTip::showText(mapToGlobal(QPoint(0, height())),
-            tr("Saved %1.png and %1.txt\n%2").arg(stem + suffix, QDir::toNativeSeparators(dir.absolutePath())),
-            this, rect(), 3500);
+        showConfirmation(file.fileName());
         return;
     }
 }

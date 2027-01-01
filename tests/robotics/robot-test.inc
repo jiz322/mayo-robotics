@@ -188,6 +188,10 @@ static int checkRobot(MainWindow& mw)
             const auto source = d->filePath();
             d->setFilePath(filepathFrom(project.filePath("indexer.step")));
             tool("issueScreenshot");
+            auto confirmation = vw->findChild<QLabel*>("screenshotSaved");
+            check(confirmation && confirmation->isVisible() && vw->rect().contains(confirmation->geometry()),
+                "Save confirmation fits inside the view with the Joints panel open");
+            capture("screenshot-saved.png");
             d->setFilePath(source);
             const auto prefix = project.filePath("Feedback/1_indexer");
             const QImage image(prefix + ".png");

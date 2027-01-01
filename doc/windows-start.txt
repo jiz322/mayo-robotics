@@ -19,8 +19,9 @@ Try a model with File > Open
     Move the grip slider to see both fingers move together.
 
 Hold Shift for fine adjustments. Middle-drag to orbit, scroll to zoom,
-and press F to fit. Press Tab over a part to hide it, Shift+Tab to restore
-it, or M to measure. Reset pose returns the model to its starting position.
+and press F to fit. Tab hides the front part under the pointer. Shift+Tab
+restores the innermost hidden part there. Press M to measure.
+Reset pose returns the model to its starting position.
 Motion is a preview. The viewer does not check for collisions.
 
 To mark issues, frame the view and press A. Choose a tool.
@@ -38,8 +39,9 @@ or click Done. Shift+Enter adds a line. Click a number to edit its comment.
 
 Click Screenshot before leaving annotation mode. It saves a PNG with all
 numbered marks and a matching UTF-8 text file with the comments. Both go
-in Feedback beside the project. Use the menu beside Screenshot to open or
-change that folder. Repeat captures keep earlier files.
+in Feedback beside the project. A brief message shows the image path once
+both files are saved. Use the menu beside Screenshot to open or change
+that folder. Repeat captures keep earlier files.
 
 The marks stay fixed on screen. When no drawing or comment is open,
 Backspace removes the last mark and Esc clears the view. A exits and
